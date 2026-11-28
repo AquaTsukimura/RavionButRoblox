@@ -5780,10 +5780,23 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     })
 
     local bombJumpPlayer = Players.LocalPlayer
+    local bombJumpReplicatedStorage = game:GetService("ReplicatedStorage")
     local BOMB_JUMP_COOLDOWN = 1.5
     local BOMB_JUMP_DELAY = 0.15
     local BOMB_JUMP_CODE = 50
     local bombJumpLastActivation = 0
+
+    local function ReplicateBomb(bombName)
+        local remotes = bombJumpReplicatedStorage:FindFirstChild("Remotes")
+        local extras = remotes and remotes:FindFirstChild("Extras")
+        local replicateToy = extras and extras:FindFirstChild("ReplicateToy")
+
+        if replicateToy and replicateToy:IsA("RemoteFunction") then
+            pcall(function()
+                replicateToy:InvokeServer(bombName)
+            end)
+        end
+    end
 
     local function BombJump()
         if os.clock() - bombJumpLastActivation < BOMB_JUMP_COOLDOWN then
@@ -5804,11 +5817,20 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         local backpack = bombJumpPlayer:FindFirstChildOfClass("Backpack")
         local bomb = character:FindFirstChild("GoldBomb") or character:FindFirstChild("FakeBomb")
 
-        if not bomb and backpack then
-            local toolInBackpack = backpack:FindFirstChild("GoldBomb") or backpack:FindFirstChild("FakeBomb")
-            if toolInBackpack and toolInBackpack:IsA("Tool") then
-                humanoid:EquipTool(toolInBackpack)
-                bomb = toolInBackpack
+        if not bomb then
+            ReplicateBomb("GoldBomb")
+            ReplicateBomb("FakeBomb")
+
+            if backpack then
+                local toolInBackpack = backpack:FindFirstChild("GoldBomb")
+                    or backpack:WaitForChild("GoldBomb", 0.5)
+                    or backpack:FindFirstChild("FakeBomb")
+                    or backpack:WaitForChild("FakeBomb", 0.5)
+
+                if toolInBackpack and toolInBackpack:IsA("Tool") then
+                    humanoid:EquipTool(toolInBackpack)
+                    bomb = toolInBackpack
+                end
             end
         end
 
@@ -8820,10 +8842,10 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
     local FLICK_BIND = "RavionFlickShootCamera"
     local FLICK = {
         spin = math.rad(190),
-        spinTime = 0.12,
+        spinTime = 0.03,
         minHoldTime = 0.05,
         maxHoldTime = 0.22,
-        returnTime = 0.14,
+        returnTime = 0.04,
         cooldown = 0.35,
         searchRange = math.huge,
         maxDuration = 2.5,
