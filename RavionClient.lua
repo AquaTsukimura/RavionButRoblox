@@ -5815,17 +5815,13 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         end
 
         local backpack = bombJumpPlayer:FindFirstChildOfClass("Backpack")
-        local bomb = character:FindFirstChild("GoldBomb") or character:FindFirstChild("FakeBomb")
+        local bomb = character:FindFirstChild("GoldBomb")
 
         if not bomb then
             ReplicateBomb("GoldBomb")
-            ReplicateBomb("FakeBomb")
 
             if backpack then
-                local toolInBackpack = backpack:FindFirstChild("GoldBomb")
-                    or backpack:WaitForChild("GoldBomb", 0.5)
-                    or backpack:FindFirstChild("FakeBomb")
-                    or backpack:WaitForChild("FakeBomb", 0.5)
+                local toolInBackpack = backpack:FindFirstChild("GoldBomb") or backpack:WaitForChild("GoldBomb", 0.5)
 
                 if toolInBackpack and toolInBackpack:IsA("Tool") then
                     humanoid:EquipTool(toolInBackpack)
@@ -8841,11 +8837,9 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
 
     local FLICK_BIND = "RavionFlickShootCamera"
     local FLICK = {
-        spin = math.rad(190),
-        spinTime = 0.03,
-        minHoldTime = 0.05,
-        maxHoldTime = 0.22,
-        returnTime = 0.04,
+        spinTime = 0.07,
+        returnTime = 0.1,
+        rightOnly = true,
         cooldown = 0.35,
         searchRange = math.huge,
         maxDuration = 2.5,
@@ -8856,6 +8850,10 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
 
     local function flickWrap(a)
         return (a + math.pi) % TWO_PI - math.pi
+    end
+
+    local function flickRightDelta(fromYaw, toYaw)
+        return -((fromYaw - toYaw) % TWO_PI)
     end
 
     local function flickEaseOut(t)
@@ -8941,7 +8939,6 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         local focusOffset = originalFocus.Position - myRoot.Position
         local cameraDistance = (originalCFrame.Position - originalFocus.Position).Magnitude
 
-        local holdTime = math.clamp(localplayer:GetNetworkPing() * 1.5 + 0.04, FLICK.minHoldTime, FLICK.maxHoldTime)
         local currentYaw = nil
         local physicsConnection = nil
 
@@ -9020,11 +9017,40 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             shootRemote:FireServer(CFrame.new(hand.Position), CFrame.new(predicted))
         end
 
+        local aimPoint = flickPredict(target, targetRoot)
+        local previousDelta = nil
+
+        local function computeAimDelta()
+            local liveRoot = getLiveHrp(target)
+            if liveRoot then
+                aimPoint = flickPredict(target, liveRoot)
+            end
+
+            local focusPosition = myRoot.Position + focusOffset
+            local direction = aimPoint - focusPosition
+            if direction.Magnitude < 0.01 then
+                direction = Vector3.new(0, 0, -1)
+            end
+
+            local liveYaw = math.atan2(-direction.X, -direction.Z)
+            local delta
+            if previousDelta == nil then
+                if FLICK.rightOnly then
+                    delta = flickRightDelta(originalYaw, liveYaw)
+                else
+                    delta = flickWrap(liveYaw - originalYaw)
+                end
+            else
+                delta = previousDelta + flickWrap(liveYaw - originalYaw - previousDelta)
+            end
+            previousDelta = delta
+            return delta
+        end
+
         local finished, stepError = false, nil
         local startTime = os.clock()
         local phase, phaseStart = 1, startTime
-        local finalYaw = originalYaw - FLICK.spin
-        local returnDelta = originalYaw - finalYaw
+        local aimDelta = 0
 
         local function step()
             if not (char.Parent and myRoot.Parent and hum.Health > 0) or os.clock() - startTime > FLICK.maxDuration then
@@ -9036,22 +9062,19 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             local yaw
 
             if phase == 1 then
+                local delta = computeAimDelta()
                 local alpha = math.clamp((now - phaseStart) / FLICK.spinTime, 0, 1)
-                yaw = originalYaw - FLICK.spin * flickEaseOut(alpha)
+                yaw = originalYaw + delta * flickEaseOut(alpha)
                 if alpha >= 1 then
-                    phase, phaseStart = 2, now
-                end
-            elseif phase == 2 then
-                yaw = finalYaw
-                if now - phaseStart >= holdTime then
-                    apply(yaw)
+                    aimDelta = delta
+                    apply(originalYaw + delta)
                     pcall(fire)
-                    phase, phaseStart = 3, now
+                    phase, phaseStart = 2, now
                     return
                 end
             else
                 local alpha = math.clamp((now - phaseStart) / FLICK.returnTime, 0, 1)
-                yaw = finalYaw + returnDelta * flickEaseInOut(alpha)
+                yaw = originalYaw + aimDelta * (1 - flickEaseInOut(alpha))
                 if alpha >= 1 then
                     finished = true
                 end
