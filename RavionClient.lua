@@ -5850,6 +5850,17 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
 
         if bombJumpPlayer.Character == character and humanoid.Health > 0 then
             humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+
+            if bomb:IsA("Tool") and bomb.Parent then
+                pcall(function()
+                    humanoid:EquipTool(bomb)
+                    task.wait(0.05)
+
+                    if bombJumpPlayer.Character == character and humanoid.Health > 0 then
+                        humanoid:UnequipTools()
+                    end
+                end)
+            end
         end
     end
 
@@ -8837,23 +8848,71 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
 
     local FLICK_BIND = "RavionFlickShootCamera"
     local FLICK = {
-        spinTime = 0.07,
-        returnTime = 0.1,
-        rightOnly = true,
+        spin = math.rad(190),
+        speedTime = 0.12,
+        minHoldTime = 0.05,
+        maxHoldTime = 0.22,
+        returnTime = 0.14,
         cooldown = 0.35,
         searchRange = math.huge,
         maxDuration = 2.5,
     }
+
+    local ghostFlickEnabled = false
+    local GHOST_FLICK_TIME_MULTIPLIER = 0.05
+
+    table.insert(module, {
+        Type = "Toggle",
+        Args = {
+            "Ghost Flick mode",
+            function(Self, state)
+                ghostFlickEnabled = state
+                fu.notification("Ghost Flick mode " .. (state and "enabled." or "disabled."))
+            end,
+        },
+    })
+
+    table.insert(module, {
+        Type = "Input",
+        Args = {
+            "Flick speedTime",
+            "Set flick speed time in seconds (0.001-5)",
+            function(Self, input)
+                local value = tonumber(input)
+                if not value or value ~= value or value <= 0 or value > 5 then
+                    fu.notification("Enter a speedTime between 0.001 and 5 seconds.")
+                    return
+                end
+
+                FLICK.speedTime = math.max(value, 0.001)
+                fu.notification("Flick speedTime set to " .. FLICK.speedTime .. "s.")
+            end,
+        },
+    })
+
+    table.insert(module, {
+        Type = "Input",
+        Args = {
+            "Flick returnTime",
+            "Set flick return time in seconds (0.001-5)",
+            function(Self, input)
+                local value = tonumber(input)
+                if not value or value ~= value or value <= 0 or value > 5 then
+                    fu.notification("Enter a returnTime between 0.001 and 5 seconds.")
+                    return
+                end
+
+                FLICK.returnTime = math.max(value, 0.001)
+                fu.notification("Flick returnTime set to " .. FLICK.returnTime .. "s.")
+            end,
+        },
+    })
 
     local flickCooldown = false
     local TWO_PI = math.pi * 2
 
     local function flickWrap(a)
         return (a + math.pi) % TWO_PI - math.pi
-    end
-
-    local function flickRightDelta(fromYaw, toYaw)
-        return -((fromYaw - toYaw) % TWO_PI)
     end
 
     local function flickEaseOut(t)
@@ -8939,6 +8998,12 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         local focusOffset = originalFocus.Position - myRoot.Position
         local cameraDistance = (originalCFrame.Position - originalFocus.Position).Magnitude
 
+        local ghostFlick = ghostFlickEnabled
+        local timeMultiplier = ghostFlick and GHOST_FLICK_TIME_MULTIPLIER or 1
+        local speedTime = math.max(FLICK.speedTime * timeMultiplier, 0.001)
+        local returnTime = math.max(FLICK.returnTime * timeMultiplier, 0.001)
+        local holdTime = ghostFlick and 0.01
+            or math.clamp(localplayer:GetNetworkPing() * 1.5 + 0.04, FLICK.minHoldTime, FLICK.maxHoldTime)
         local currentYaw = nil
         local physicsConnection = nil
 
@@ -9017,40 +9082,11 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             shootRemote:FireServer(CFrame.new(hand.Position), CFrame.new(predicted))
         end
 
-        local aimPoint = flickPredict(target, targetRoot)
-        local previousDelta = nil
-
-        local function computeAimDelta()
-            local liveRoot = getLiveHrp(target)
-            if liveRoot then
-                aimPoint = flickPredict(target, liveRoot)
-            end
-
-            local focusPosition = myRoot.Position + focusOffset
-            local direction = aimPoint - focusPosition
-            if direction.Magnitude < 0.01 then
-                direction = Vector3.new(0, 0, -1)
-            end
-
-            local liveYaw = math.atan2(-direction.X, -direction.Z)
-            local delta
-            if previousDelta == nil then
-                if FLICK.rightOnly then
-                    delta = flickRightDelta(originalYaw, liveYaw)
-                else
-                    delta = flickWrap(liveYaw - originalYaw)
-                end
-            else
-                delta = previousDelta + flickWrap(liveYaw - originalYaw - previousDelta)
-            end
-            previousDelta = delta
-            return delta
-        end
-
         local finished, stepError = false, nil
         local startTime = os.clock()
         local phase, phaseStart = 1, startTime
-        local aimDelta = 0
+        local finalYaw = originalYaw - FLICK.spin
+        local returnDelta = originalYaw - finalYaw
 
         local function step()
             if not (char.Parent and myRoot.Parent and hum.Health > 0) or os.clock() - startTime > FLICK.maxDuration then
@@ -9062,19 +9098,22 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             local yaw
 
             if phase == 1 then
-                local delta = computeAimDelta()
-                local alpha = math.clamp((now - phaseStart) / FLICK.spinTime, 0, 1)
-                yaw = originalYaw + delta * flickEaseOut(alpha)
+                local alpha = math.clamp((now - phaseStart) / speedTime, 0, 1)
+                yaw = originalYaw - FLICK.spin * flickEaseOut(alpha)
                 if alpha >= 1 then
-                    aimDelta = delta
-                    apply(originalYaw + delta)
-                    pcall(fire)
                     phase, phaseStart = 2, now
+                end
+            elseif phase == 2 then
+                yaw = finalYaw
+                if now - phaseStart >= holdTime then
+                    apply(yaw)
+                    pcall(fire)
+                    phase, phaseStart = 3, now
                     return
                 end
             else
-                local alpha = math.clamp((now - phaseStart) / FLICK.returnTime, 0, 1)
-                yaw = originalYaw + aimDelta * (1 - flickEaseInOut(alpha))
+                local alpha = math.clamp((now - phaseStart) / returnTime, 0, 1)
+                yaw = finalYaw + returnDelta * flickEaseInOut(alpha)
                 if alpha >= 1 then
                     finished = true
                 end
@@ -9367,6 +9406,26 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
     })
 
     local sideLaunchCooldown = false
+    local sideLaunchMode = 1
+
+    table.insert(module, {
+        Type = "Input",
+        Args = {
+            "Side Launch mode (1=Right, 0=Left)",
+            "Enter 1 for Right or 0 for Left",
+            function(Self, input)
+                local mode = tonumber(input)
+                if mode ~= 0 and mode ~= 1 then
+                    fu.notification("Enter 1 for Right or 0 for Left.")
+                    return
+                end
+
+                sideLaunchMode = mode
+                fu.notification("Side Launch direction set to " .. (mode == 1 and "Right." or "Left."))
+            end,
+        },
+    })
+
     table.insert(module, {
         Type = "Button",
         Args = {
@@ -9393,7 +9452,7 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
                 sideLaunchCooldown = true
                 task.spawn(function()
                     local launchOk, launchError = pcall(function()
-                        local sideDirection = root.CFrame.RightVector
+                        local sideDirection = root.CFrame.RightVector * (sideLaunchMode == 1 and 1 or -1)
                         root.CFrame = root.CFrame + sideDirection * 2.5
 
                         local launchHeight = 35
