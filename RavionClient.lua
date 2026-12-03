@@ -406,7 +406,10 @@ Converted["_UIStroke"].Parent = Converted["_DropdownFrameSample"]
 
 Converted["_UIGradient1"].Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 5, 12)),
-    ColorSequenceKeypoint.new(0.6401384472846985, Color3.fromRGB(58, 5, 14)),
+    ColorSequenceKeypoint.new(
+        0.6401384472846985,
+        Color3.fromRGB(58, 5, 14)
+    ),
     ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
 })
 Converted["_UIGradient1"].Rotation = -107
@@ -819,9 +822,15 @@ Converted["_UIStroke2"].Parent = Converted["_AddCustomModule"]
 
 Converted["_UIGradient2"].Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, Color3.fromRGB(75, 5, 15)),
-    ColorSequenceKeypoint.new(0.15224914252758026, Color3.fromRGB(42, 4, 10)),
+    ColorSequenceKeypoint.new(
+        0.15224914252758026,
+        Color3.fromRGB(42, 4, 10)
+    ),
     ColorSequenceKeypoint.new(0.4723183512687683, Color3.fromRGB(255, 255, 255)),
-    ColorSequenceKeypoint.new(0.7577854990959167, Color3.fromRGB(42, 4, 10)),
+    ColorSequenceKeypoint.new(
+        0.7577854990959167,
+        Color3.fromRGB(42, 4, 10)
+    ),
     ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 3, 8)),
 })
 Converted["_UIGradient2"].Rotation = 62
@@ -971,9 +980,15 @@ Converted["_UIStroke5"].Parent = Converted["_Menu"]
 
 Converted["_UIGradient4"].Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, Color3.fromRGB(75, 5, 15)),
-    ColorSequenceKeypoint.new(0.15224914252758026, Color3.fromRGB(42, 4, 10)),
+    ColorSequenceKeypoint.new(
+        0.15224914252758026,
+        Color3.fromRGB(42, 4, 10)
+    ),
     ColorSequenceKeypoint.new(0.4723183512687683, Color3.fromRGB(112, 0, 14)),
-    ColorSequenceKeypoint.new(0.7577854990959167, Color3.fromRGB(42, 4, 10)),
+    ColorSequenceKeypoint.new(
+        0.7577854990959167,
+        Color3.fromRGB(42, 4, 10)
+    ),
     ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 3, 8)),
 })
 Converted["_UIGradient4"].Rotation = 180
@@ -1259,7 +1274,10 @@ Converted["_UIStroke6"].Parent = Converted["_List"]
 
 Converted["_UIGradient6"].Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 5, 12)),
-    ColorSequenceKeypoint.new(0.6401384472846985, Color3.fromRGB(58, 5, 14)),
+    ColorSequenceKeypoint.new(
+        0.6401384472846985,
+        Color3.fromRGB(58, 5, 14)
+    ),
     ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
 })
 Converted["_UIGradient6"].Rotation = -44
@@ -1272,7 +1290,8 @@ Converted["_AddCustomModule1"].TextScaled = true
 Converted["_AddCustomModule1"].TextSize = 14
 Converted["_AddCustomModule1"].TextWrapped = true
 Converted["_AddCustomModule1"].AnchorPoint = Vector2.new(1, 1)
-Converted["_AddCustomModule1"].BackgroundColor3 = Color3.fromRGB(18, 3, 7)
+Converted["_AddCustomModule1"].BackgroundColor3 =
+    Color3.fromRGB(18, 3, 7)
 Converted["_AddCustomModule1"].BorderColor3 = Color3.fromRGB(0, 0, 0)
 Converted["_AddCustomModule1"].BorderSizePixel = 0
 Converted["_AddCustomModule1"].Position = UDim2.new(1, 0, 1, 0)
@@ -1737,7 +1756,10 @@ Converted["_UIStroke10"].Parent = Converted["_Dialog"]
 
 Converted["_UIGradient10"].Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 5, 12)),
-    ColorSequenceKeypoint.new(0.6401384472846985, Color3.fromRGB(58, 5, 14)),
+    ColorSequenceKeypoint.new(
+        0.6401384472846985,
+        Color3.fromRGB(58, 5, 14)
+    ),
     ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
 })
 Converted["_UIGradient10"].Rotation = -107
@@ -1803,7 +1825,8 @@ Converted["_OptionPlaceholder"].TextColor3 = Color3.fromRGB(255, 255, 255)
 Converted["_OptionPlaceholder"].TextScaled = true
 Converted["_OptionPlaceholder"].TextSize = 100
 Converted["_OptionPlaceholder"].TextWrapped = true
-Converted["_OptionPlaceholder"].BackgroundColor3 = Color3.fromRGB(16, 3, 6)
+Converted["_OptionPlaceholder"].BackgroundColor3 =
+    Color3.fromRGB(16, 3, 6)
 Converted["_OptionPlaceholder"].BorderColor3 = Color3.fromRGB(0, 0, 0)
 Converted["_OptionPlaceholder"].BorderSizePixel = 0
 Converted["_OptionPlaceholder"].Size = UDim2.new(0.532000005, -5, 1.00899994, 0)
@@ -1826,7 +1849,10 @@ Converted["_UIStroke11"].Parent = Converted["_OptionPlaceholder"]
 
 Converted["_UIGradient11"].Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 5, 12)),
-    ColorSequenceKeypoint.new(0.6401384472846985, Color3.fromRGB(58, 5, 14)),
+    ColorSequenceKeypoint.new(
+        0.6401384472846985,
+        Color3.fromRGB(58, 5, 14)
+    ),
     ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
 })
 Converted["_UIGradient11"].Rotation = -107
@@ -2311,27 +2337,24 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
                     getgenv()._FOLDERS[_] = {}
                     return getgenv()._FOLDERS[_]
                 end
-            isfile = isfile
-                or function(_)
-                    d("Checking if file exists:", _)
-                    return getgenv()._FILES[_] ~= nil
-                end
+            isfile = isfile or function(_)
+                d("Checking if file exists:", _)
+                return getgenv()._FILES[_] ~= nil
+            end
             writefile = writefile
                 or function(a, _)
                     d("Writing file:", a, "with content:", _)
                     getgenv()._FILES[a] = _
                     return getgenv()._FILES[a]
                 end
-            readfile = readfile
-                or function(_)
-                    d("Reading file:", _)
-                    return getgenv()._FILES[_]
-                end
-            delfile = delfile
-                or function(_)
-                    d("Deleting file:", _)
-                    getgenv()._FILES[_] = nil
-                end
+            readfile = readfile or function(_)
+                d("Reading file:", _)
+                return getgenv()._FILES[_]
+            end
+            delfile = delfile or function(_)
+                d("Deleting file:", _)
+                getgenv()._FILES[_] = nil
+            end
             listfiles = listfiles
                 or function(c)
                     d("Listing files in folder:", c)
@@ -2496,8 +2519,9 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
                                 return math.exp(j * o) * (l * math.cos(k * o) + m * math.sin(k * o)) + n
                             end,
                             Velocity = function(o)
-                                return -math.exp(j * o)
-                                    * ((l * k - m * j) * math.sin(k * o) + (-m * k - l * j) * math.cos(k * o))
+                                return -math.exp(j * o) * (
+                                        (l * k - m * j) * math.sin(k * o) + (-m * k - l * j) * math.cos(k * o)
+                                    )
                             end,
                             Acceleration = function(o)
                                 return -math.exp(j * o)
@@ -2883,10 +2907,19 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
             backgroundColorCSQ = ColorSequence.new(Color3.fromRGB(16, 3, 6), Color3.fromRGB(32, 4, 10)),
             strokeColorCSQ = ColorSequence.new({
                 ColorSequenceKeypoint.new(0, Color3.fromRGB(75, 5, 15)),
-                ColorSequenceKeypoint.new(0.15224914252758026, Color3.fromRGB(42, 4, 10)),
+                ColorSequenceKeypoint.new(
+                    0.15224914252758026,
+                    Color3.fromRGB(42, 4, 10)
+                ),
                 ColorSequenceKeypoint.new(0.4723183512687683, Color3.fromRGB(112, 0, 14)),
-                ColorSequenceKeypoint.new(0.7577854990959167, Color3.fromRGB(42, 4, 10)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 3, 8)),
+                ColorSequenceKeypoint.new(
+                    0.7577854990959167,
+                    Color3.fromRGB(42, 4, 10)
+                ),
+                ColorSequenceKeypoint.new(
+                    1,
+                    Color3.fromRGB(28, 3, 8)
+                ),
             }),
         }
 
@@ -4397,13 +4430,8 @@ do -- Routine Module: StarterGui.YARHM.Spring
         local v = b
         local w = math.sqrt
         local x = math.pi
-        local y = {
-            OFFSET = "Offset",
-            VELOCITY = "Velocity",
-            ACCELERATION = "Acceleration",
-            GOAL = "Goal",
-            FREQUENCY = "Frequency",
-        }
+        local y =
+            { OFFSET = "Offset", VELOCITY = "Velocity", ACCELERATION = "Acceleration", GOAL = "Goal", FREQUENCY = "Frequency" }
         local z = [[.]]
         local A = [[.]]
         local u = {}
@@ -5191,38 +5219,34 @@ do -- Routine Module: StarterGui.YARHM.PointSave
         end
         getgenv()._FOLDERS = getgenv()._FOLDERS or {}
         getgenv()._FILES = getgenv()._FILES or {}
-        isfolder = isfolder
-            or function(_)
-                d("Checking if folder exists:", _)
-                return getgenv()._FOLDERS[_] ~= nil
-            end
+        isfolder = isfolder or function(_)
+            d("Checking if folder exists:", _)
+            return getgenv()._FOLDERS[_] ~= nil
+        end
         makefolder = makefolder
             or function(_)
                 d("Creating folder:", _)
                 getgenv()._FOLDERS[_] = {}
                 return getgenv()._FOLDERS[_]
             end
-        isfile = isfile
-            or function(_)
-                d("Checking if file exists:", _)
-                return getgenv()._FILES[_] ~= nil
-            end
+        isfile = isfile or function(_)
+            d("Checking if file exists:", _)
+            return getgenv()._FILES[_] ~= nil
+        end
         writefile = writefile
             or function(a, _)
                 d("Writing file:", a, "with content:", _)
                 getgenv()._FILES[a] = _
                 return getgenv()._FILES[a]
             end
-        readfile = readfile
-            or function(_)
-                d("Reading file:", _)
-                return getgenv()._FILES[_]
-            end
-        delfile = delfile
-            or function(_)
-                d("Deleting file:", _)
-                getgenv()._FILES[_] = nil
-            end
+        readfile = readfile or function(_)
+            d("Reading file:", _)
+            return getgenv()._FILES[_]
+        end
+        delfile = delfile or function(_)
+            d("Deleting file:", _)
+            getgenv()._FILES[_] = nil
+        end
         listfiles = listfiles
             or function(c)
                 d("Listing files in folder:", c)
@@ -5354,11 +5378,23 @@ do -- Routine Module: StarterGui.YARHM.Theme
 
                 backgroundColorCSQ = ColorSequence.new(Color3.fromRGB(16, 3, 6), Color3.fromRGB(32, 4, 10)),
                 strokeColorCSQ = ColorSequence.new({
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(75, 5, 15)),
-                    ColorSequenceKeypoint.new(0.15224914252758026, Color3.fromRGB(42, 4, 10)),
+                    ColorSequenceKeypoint.new(
+                        0,
+                        Color3.fromRGB(75, 5, 15)
+                    ),
+                    ColorSequenceKeypoint.new(
+                        0.15224914252758026,
+                        Color3.fromRGB(42, 4, 10)
+                    ),
                     ColorSequenceKeypoint.new(0.4723183512687683, Color3.fromRGB(112, 0, 14)),
-                    ColorSequenceKeypoint.new(0.7577854990959167, Color3.fromRGB(42, 4, 10)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 3, 8)),
+                    ColorSequenceKeypoint.new(
+                        0.7577854990959167,
+                        Color3.fromRGB(42, 4, 10)
+                    ),
+                    ColorSequenceKeypoint.new(
+                        1,
+                        Color3.fromRGB(28, 3, 8)
+                    ),
                 }),
             },
         }
@@ -5756,7 +5792,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         end
 
         hum:ChangeState(Enum.HumanoidStateType.Jumping)
-        wallhopCooldown = now + 0.05
+        wallhopCooldown = now + 0.75
         wallhopFlash()
     end)
 
@@ -5821,7 +5857,8 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             ReplicateBomb("GoldBomb")
 
             if backpack then
-                local toolInBackpack = backpack:FindFirstChild("GoldBomb") or backpack:WaitForChild("GoldBomb", 0.5)
+                local toolInBackpack = backpack:FindFirstChild("GoldBomb")
+                    or backpack:WaitForChild("GoldBomb", 0.5)
 
                 if toolInBackpack and toolInBackpack:IsA("Tool") then
                     humanoid:EquipTool(toolInBackpack)
@@ -5878,7 +5915,12 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
 
     task.defer(function()
         local savedPosition = YARHMPointSave:get("Bomb Jump")
-        fu.createFloatingButton(bombJumpItem, Instance.new("TextButton"), "Bomb Jump", savedPosition ~= nil)
+        fu.createFloatingButton(
+            bombJumpItem,
+            Instance.new("TextButton"),
+            "Bomb Jump",
+            savedPosition ~= nil
+        )
     end)
 
     uis.InputBegan:Connect(function(input, processed)
@@ -7348,14 +7390,17 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             elseif t == "ColorSequence" then
                 local kp = {}
                 for _, k in ipairs(v.Keypoints) do
-                    table.insert(kp, {
-                        t = k.Time,
-                        v = {
-                            r = math.floor(k.Value.R * 255 + 0.5),
-                            g = math.floor(k.Value.G * 255 + 0.5),
-                            b = math.floor(k.Value.B * 255 + 0.5),
-                        },
-                    })
+                    table.insert(
+                        kp,
+                        {
+                            t = k.Time,
+                            v = {
+                                r = math.floor(k.Value.R * 255 + 0.5),
+                                g = math.floor(k.Value.G * 255 + 0.5),
+                                b = math.floor(k.Value.B * 255 + 0.5),
+                            },
+                        }
+                    )
                 end
                 return { __type = "ColorSequence", keypoints = kp }
             elseif t == "table" then
@@ -8025,12 +8070,15 @@ local function ISODJDY_routine() -- Routine: StarterGui.YARHM.Forsaken
         },
     })
 
-    table.insert(module, {
-        Type = "Text",
-        Args = {
-            "If you solve too quickly, you can be <font color='#FF0000'>DETECTED</font> by the game. Use with caution!",
-        },
-    })
+    table.insert(
+        module,
+        {
+            Type = "Text",
+            Args = {
+                "If you solve too quickly, you can be <font color='#FF0000'>DETECTED</font> by the game. Use with caution!",
+            },
+        }
+    )
 
     table.insert(module, { Type = "Text", Args = { "" } })
 
@@ -8944,8 +8992,10 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             if player ~= localplayer then
                 local root = getLiveHrp(player)
                 local backpack = player:FindFirstChild("Backpack")
-                local hasKnife = player.Character
-                    and (player.Character:FindFirstChild("Knife") or (backpack and backpack:FindFirstChild("Knife")))
+                local hasKnife = player.Character and (
+                    player.Character:FindFirstChild("Knife")
+                    or (backpack and backpack:FindFirstChild("Knife"))
+                )
                 if root and hasKnife then
                     local distance = (root.Position - fromPosition).Magnitude
                     if distance <= bestDistance then
@@ -9089,7 +9139,8 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         local returnDelta = originalYaw - finalYaw
 
         local function step()
-            if not (char.Parent and myRoot.Parent and hum.Health > 0) or os.clock() - startTime > FLICK.maxDuration then
+            if not (char.Parent and myRoot.Parent and hum.Health > 0)
+                or os.clock() - startTime > FLICK.maxDuration then
                 finished = true
                 return
             end
@@ -9188,6 +9239,8 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             flickCooldown = false
         end)
     end
+
+
 
     task.spawn(function()
         while task.wait(1) do
@@ -9458,7 +9511,11 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
                         local launchHeight = 35
                         local upwardSpeed = math.sqrt(2 * workspace.Gravity * launchHeight)
                         local currentVelocity = root.AssemblyLinearVelocity
-                        root.AssemblyLinearVelocity = Vector3.new(currentVelocity.X, upwardSpeed, currentVelocity.Z)
+                        root.AssemblyLinearVelocity = Vector3.new(
+                            currentVelocity.X,
+                            upwardSpeed,
+                            currentVelocity.Z
+                        )
                         humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
                     end)
 
@@ -11014,6 +11071,7 @@ local function PCWTI_routine() -- Routine: StarterGui.YARHM.Open.OnClick
     local lastClickTime = tick()
     script.Parent.MouseButton1Click:Connect(function()
         local currentTime = tick()
+
 
         -- Check if the time since the last click is within a certain threshold
         if currentTime - lastClickTime < 0.5 then
