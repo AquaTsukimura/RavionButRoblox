@@ -5792,7 +5792,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         end
 
         hum:ChangeState(Enum.HumanoidStateType.Jumping)
-        wallhopCooldown = now + 0.75
+        wallhopCooldown = now + 0.15
         wallhopFlash()
     end)
 
