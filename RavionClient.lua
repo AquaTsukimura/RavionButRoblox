@@ -4766,15 +4766,18 @@ do -- Routine Module: StarterGui.YARHM.ESPIndicator
         function e:Add(a, g)
             assert(a, "ESPIndicator:Add requires a non-nil target")
             g = g or {}
-            local d = Instance.new("Highlight")
-            d.Name = "Highlight_" .. b:GenerateGUID(false)
-            d.Adornee = a
-            d.FillTransparency = g.HighlightFillTransparency or self.Settings.HighlightFillTransparency
-            d.FillColor = g.AccentColor or self.Settings.AccentColor
-            d.OutlineColor = g.AccentColor or self.Settings.AccentColor
-            d.OutlineTransparency = g.HighlightOutlineTransparency or self.Settings.HighlightOutlineTransparency
-            d.DepthMode = g.HighlightDepthMode or self.Settings.HighlightDepthMode
-            d.Parent = self.ScreenGui
+            local d
+            if g.ShowHighlight ~= false then
+                d = Instance.new("Highlight")
+                d.Name = "Highlight_" .. b:GenerateGUID(false)
+                d.Adornee = a
+                d.FillTransparency = g.HighlightFillTransparency or self.Settings.HighlightFillTransparency
+                d.FillColor = g.AccentColor or self.Settings.AccentColor
+                d.OutlineColor = g.AccentColor or self.Settings.AccentColor
+                d.OutlineTransparency = g.HighlightOutlineTransparency or self.Settings.HighlightOutlineTransparency
+                d.DepthMode = g.HighlightDepthMode or self.Settings.HighlightDepthMode
+                d.Parent = self.ScreenGui
+            end
             local c, _, e
             if g.ArrowShow or self.Settings.ArrowShow then
                 c = self.ArrowTemplate:Clone()
@@ -8353,57 +8356,54 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
     end
 
     local hideMeEsp = false
-    local roleLabelsOnly = false
+    local roleESPOnly = false
     function reloadESP()
         if not playerESP then
             return
         end
+
         espcontainer:RemoveGroup("players")
+
         local murdererPlayer = findMurderer()
         local sheriffPlayer = findSheriff()
-        local sheriffLabel = sheriffPlayer and getPlayerRole(sheriffPlayer) == "hero" and "Hero" or "Sheriff"
-        local listplayers = Players:GetPlayers()
-        for _, player in ipairs(listplayers) do
-            if player == localplayer and hideMeEsp then
-                continue
-            end
-            if player.Character ~= nil then
+        local sheriffRole = sheriffPlayer and getPlayerRole(sheriffPlayer)
+        local sheriffLabel = sheriffRole == "hero" and "Hero" or "Sheriff"
+
+        for _, player in ipairs(Players:GetPlayers()) do
+            if not (player == localplayer and hideMeEsp) then
                 local character = player.Character
-                local isMurderer = player == murdererPlayer
-                local isSheriff = player == sheriffPlayer
-                if true then
-                    task.spawn(function()
-                        if isMurderer then
-                            espcontainer:Add(character, {
-                                AccentColor = Color3.new(1, 0, 0.0156863),
-                                ArrowShow = true,
-                                ArrowMinDistance = 999999,
-                                ArrowSize = UDim2.new(0, 40, 0, 40),
-                                LabelText = "Murderer",
-                                ShowLabel = true,
-                                GroupName = "players",
-                            })
-                        elseif isSheriff then
-                            espcontainer:Add(character, {
-                                AccentColor = Color3.new(0, 0.6, 1),
-                                ArrowShow = false,
-                                LabelText = sheriffLabel,
-                                ShowLabel = roleLabelsOnly,
-                                GroupName = "players",
-                            })
-                        else
-                            espcontainer:Add(character, {
-                                AccentColor = Color3.new(0, 1, 0.0313725),
-                                ArrowShow = false,
-                                ShowLabel = false,
-                                GroupName = "players",
-                            })
-                        end
-                        --if a then
-                        --	if not player then return end
-                        --	a.Adornee = player.Character or player.CharactedAdded:Wait()
-                        --end
-                    end)
+                if character then
+                    local isMurderer = player == murdererPlayer
+                    local isSheriff = player == sheriffPlayer
+
+                    if isMurderer then
+                        espcontainer:Add(character, {
+                            ShowHighlight = not roleESPOnly,
+                            AccentColor = Color3.new(1, 0, 0.0156863),
+                            ArrowShow = not roleESPOnly,
+                            ArrowMinDistance = 999999,
+                            ArrowSize = UDim2.new(0, 40, 0, 40),
+                            LabelText = "Murderer",
+                            ShowLabel = true,
+                            GroupName = "players",
+                        })
+                    elseif isSheriff then
+                        espcontainer:Add(character, {
+                            ShowHighlight = not roleESPOnly,
+                            AccentColor = Color3.new(0, 0.6, 1),
+                            ArrowShow = false,
+                            LabelText = sheriffLabel,
+                            ShowLabel = roleESPOnly,
+                            GroupName = "players",
+                        })
+                    elseif not roleESPOnly then
+                        espcontainer:Add(character, {
+                            AccentColor = Color3.new(0, 1, 0.0313725),
+                            ArrowShow = false,
+                            ShowLabel = false,
+                            GroupName = "players",
+                        })
+                    end
                 end
             end
         end
@@ -9525,9 +9525,9 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
     table.insert(module, {
         Type = "Toggle",
         Args = {
-            "Only show Murderer & Sheriff labels",
+            "Only show Murderer & Sheriff/Hero ESP",
             function(Self, state)
-                roleLabelsOnly = state
+                roleESPOnly = state
                 reloadESP()
             end,
         },
