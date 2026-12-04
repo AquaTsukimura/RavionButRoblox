@@ -8179,7 +8179,8 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
     local autoGetDroppedGun = false
     local simulateKnifeThrow = false
 
-    local localplayer = game:GetService("Players").LocalPlayer
+    local Players = game:GetService("Players")
+    local localplayer = Players.LocalPlayer
 
     local playerData = {}
 
@@ -8189,118 +8190,190 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
 
     local claimedCoins = {}
 
-    local function findMurderer()
-        -- Fallback
-        for _, i in ipairs(game.Players:GetPlayers()) do
-            if i.Backpack:FindFirstChild("Knife") then
-                return i
-            end
+    local roleToolNames = {
+        knife = true,
+        murdererknife = true,
+        gun = true,
+        revolver = true,
+        sheriffgun = true,
+    }
+
+    local function getPlayerRoleData(player)
+        if type(playerData) ~= "table" then
+            return nil
         end
 
-        for _, i in ipairs(game.Players:GetPlayers()) do
-            if not i.Character then
-                continue
-            end
-            if i.Character:FindFirstChild("Knife") then
-                return i
-            end
+        local data = playerData[player.Name]
+            or playerData[player.UserId]
+            or playerData[tostring(player.UserId)]
+            or playerData[player]
+
+        if type(data) ~= "table" and (playerData.PlayerName == player.Name or playerData.Name == player.Name or tonumber(playerData.UserId) == player.UserId) then
+            data = playerData
         end
 
-        if playerData then
-            for player, data in playerData do
-                if data.Role == "Murderer" then
-                    if game.Players:FindFirstChild(player) then
-                        return game.Players:FindFirstChild(player)
+        if type(data) ~= "table" then
+            for key, entry in pairs(playerData) do
+                if type(entry) == "table" then
+                    local entryUserId = tonumber(entry.UserId or entry.userId or entry.PlayerId or entry.playerId)
+                    local entryName = entry.PlayerName or entry.playerName or entry.Username or entry.username
+                    if
+                        entryUserId == player.UserId
+                        or entryName == player.Name
+                        or key == player.UserId
+                        or tostring(key) == player.Name
+                        or tostring(key) == tostring(player.UserId)
+                    then
+                        data = entry
+                        break
                     end
+                end
+            end
+        end
+
+        return type(data) == "table" and data or nil
+    end
+
+    local function getPlayerRole(player)
+        local data = getPlayerRoleData(player)
+        local role = data and (data.Role or data.role or data.PlayerRole or data.playerRole or data.RoleName or data.roleName)
+
+        if role == nil then
+            role = player:GetAttribute("Role") or player:GetAttribute("role")
+        end
+        if role == nil and player.Character then
+            role = player.Character:GetAttribute("Role") or player.Character:GetAttribute("role")
+        end
+        if role == nil then
+            local roleValue = player:FindFirstChild("Role")
+            if roleValue then
+                local success, value = pcall(function()
+                    return roleValue.Value
+                end)
+                if success then
+                    role = value
+                end
+            end
+        end
+
+        if type(role) == "table" then
+            role = role.Value or role.Name
+        elseif typeof(role) == "Instance" then
+            local success, value = pcall(function()
+                return role.Value
+            end)
+            if success then
+                role = value
+            end
+        end
+
+        if role == nil then
+            return nil
+        end
+
+        local roleName = string.lower(tostring(role))
+        if string.find(roleName, "murderer", 1, true) then
+            return "murderer"
+        elseif string.find(roleName, "hero", 1, true) then
+            return "hero"
+        elseif string.find(roleName, "sheriff", 1, true) then
+            return "sheriff"
+        end
+        return roleName
+    end
+
+    local function playerIsAlive(player)
+        local character = player.Character
+        if not character then
+            return true
+        end
+
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        return not humanoid or humanoid.Health > 0
+    end
+
+    local function playerHasRoleTool(player, toolNames)
+        if not player then
+            return false
+        end
+
+        local containers = {}
+        if player.Character then
+            table.insert(containers, player.Character)
+        end
+
+        local backpack = player:FindFirstChildOfClass("Backpack") or player:FindFirstChild("Backpack")
+        if backpack then
+            table.insert(containers, backpack)
+        end
+
+        for _, container in ipairs(containers) do
+            for _, item in ipairs(container:GetDescendants()) do
+                if item:IsA("Tool") and toolNames[string.lower(item.Name)] then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    local function findPlayerWithTool(toolNames, excludedPlayer)
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= excludedPlayer and playerIsAlive(player) and playerHasRoleTool(player, toolNames) then
+                return player
+            end
+        end
+        return nil
+    end
+
+    local function findPlayerWithRole(roleNames, excludedPlayer)
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= excludedPlayer and playerIsAlive(player) then
+                local role = getPlayerRole(player)
+                if role and roleNames[role] then
+                    return player
                 end
             end
         end
         return nil
     end
 
-    local function findSheriff()
-        -- Fallback
-        for _, i in ipairs(game.Players:GetPlayers()) do
-            if i.Backpack:FindFirstChild("Gun") then
-                return i
-            end
-        end
+    local function findMurderer()
+        return findPlayerWithTool({ knife = true, murdererknife = true })
+            or findPlayerWithRole({ murderer = true })
+    end
 
-        for _, i in ipairs(game.Players:GetPlayers()) do
-            if not i.Character then
-                continue
-            end
-            if i.Character:FindFirstChild("Gun") then
-                return i
-            end
-        end
-
-        if playerData then
-            for player, data in playerData do
-                if data.Role == "Sheriff" then
-                    if game.Players:FindFirstChild(player) then
-                        return game.Players:FindFirstChild(player)
-                    end
-                end
-            end
-        end
-        return nil
+    local function findSheriff(excludedPlayer)
+        return findPlayerWithTool({ gun = true, revolver = true, sheriffgun = true }, excludedPlayer)
+            or findPlayerWithRole({ sheriff = true, hero = true }, excludedPlayer)
     end
 
     local function findSheriffThatsNotMe()
-        -- Fallback
-        for _, i in ipairs(game.Players:GetPlayers()) do
-            if i == localplayer then
-                continue
-            end
-            if i.Backpack:FindFirstChild("Gun") then
-                return i
-            end
-        end
-
-        for _, i in ipairs(game.Players:GetPlayers()) do
-            if i == localplayer then
-                continue
-            end
-            if not i.Character then
-                continue
-            end
-            if i.Character:FindFirstChild("Gun") then
-                return i
-            end
-        end
-
-        if playerData then
-            for player, data in playerData do
-                if data.Role == "Sheriff" then
-                    if game.Players:FindFirstChild(player) then
-                        if game.Players:FindFirstChild(player) == localplayer then
-                            continue
-                        end
-                        return game.Players:FindFirstChild(player)
-                    end
-                end
-            end
-        end
-        return nil
+        return findSheriff(localplayer)
     end
 
     local hideMeEsp = false
+    local roleLabelsOnly = false
     function reloadESP()
         if not playerESP then
             return
         end
         espcontainer:RemoveGroup("players")
-        local listplayers = game.Players:GetChildren()
+        local murdererPlayer = findMurderer()
+        local sheriffPlayer = findSheriff()
+        local sheriffLabel = sheriffPlayer and getPlayerRole(sheriffPlayer) == "hero" and "Hero" or "Sheriff"
+        local listplayers = Players:GetPlayers()
         for _, player in ipairs(listplayers) do
             if player == localplayer and hideMeEsp then
                 continue
             end
             if player.Character ~= nil then
                 local character = player.Character
+                local isMurderer = player == murdererPlayer
+                local isSheriff = player == sheriffPlayer
                 if true then
                     task.spawn(function()
-                        if player == findMurderer() then
+                        if isMurderer then
                             espcontainer:Add(character, {
                                 AccentColor = Color3.new(1, 0, 0.0156863),
                                 ArrowShow = true,
@@ -8310,11 +8383,12 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
                                 ShowLabel = true,
                                 GroupName = "players",
                             })
-                        elseif player == findSheriff() then
+                        elseif isSheriff then
                             espcontainer:Add(character, {
                                 AccentColor = Color3.new(0, 0.6, 1),
                                 ArrowShow = false,
-                                ShowLabel = false,
+                                LabelText = sheriffLabel,
+                                ShowLabel = roleLabelsOnly,
                                 GroupName = "players",
                             })
                         else
@@ -8335,7 +8409,67 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         end
     end
 
-    if not game.ReplicatedStorage:WaitForChild("Remotes", 5) then
+    local roleRefreshQueued = false
+    local function scheduleRoleESPRefresh()
+        if roleRefreshQueued then
+            return
+        end
+        roleRefreshQueued = true
+        task.delay(0.25, function()
+            roleRefreshQueued = false
+            if playerESP then
+                reloadESP()
+            end
+        end)
+    end
+
+    local function watchRoleToolContainer(container)
+        if not container then
+            return
+        end
+
+        local function onToolChanged(item)
+            if item:IsA("Tool") and roleToolNames[string.lower(item.Name)] then
+                scheduleRoleESPRefresh()
+            end
+        end
+
+        container.ChildAdded:Connect(onToolChanged)
+        container.ChildRemoved:Connect(onToolChanged)
+    end
+
+    local function watchPlayerRoleTools(player)
+        local watchedContainers = {}
+        local function watch(container)
+            if container and not watchedContainers[container] then
+                watchedContainers[container] = true
+                watchRoleToolContainer(container)
+            end
+        end
+
+        watch(player:FindFirstChildOfClass("Backpack") or player:FindFirstChild("Backpack"))
+        if player.Character then
+            watch(player.Character)
+        end
+
+        player.ChildAdded:Connect(function(child)
+            if child:IsA("Backpack") then
+                watch(child)
+            end
+        end)
+        player.CharacterAdded:Connect(function(character)
+            watch(character)
+            scheduleRoleESPRefresh()
+        end)
+    end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        watchPlayerRoleTools(player)
+    end
+    Players.PlayerAdded:Connect(watchPlayerRoleTools)
+
+    local remotes = game.ReplicatedStorage:WaitForChild("Remotes", 5)
+    if not remotes then
         fu.dialog("Not MM2", "Looks like this game isn't MM2. Do you want to load the module anyway?", { "Load", "No" })
 
         if fu.waitfordialog() == "No" then
@@ -8345,16 +8479,18 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         end
         fu.closedialog()
     else
-        game.ReplicatedStorage
-            :WaitForChild("Remotes")
-            :WaitForChild("Gameplay")
-            :WaitForChild("PlayerDataChanged", 5).OnClientEvent
-            :Connect(function(data)
-                playerData = data
+        local gameplay = remotes:WaitForChild("Gameplay", 5)
+        local playerDataChanged = gameplay and gameplay:WaitForChild("PlayerDataChanged", 5)
+        if playerDataChanged and playerDataChanged:IsA("RemoteEvent") then
+            playerDataChanged.OnClientEvent:Connect(function(data)
+                if type(data) == "table" then
+                    playerData = data
+                end
                 if playerESP then
                     reloadESP()
                 end
             end)
+        end
     end
 
     local onTesting = game.GameId == 119460199
@@ -8368,7 +8504,6 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
     --	end
     --end
 
-    local Players = game:GetService("Players")
     local playerToExamineIsSpamJumping = false
 
     local function findNearestPlayer()
@@ -8716,7 +8851,12 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             espcontainer:RemoveGroup("gun")
             fu.notification("Someone has took the dropped gun.")
             task.wait(1)
-            fu.notification("The hero is " .. findSheriff().DisplayName .. ".")
+            local hero = findSheriff()
+            if hero then
+                fu.notification("The hero is " .. hero.DisplayName .. ".")
+            else
+                fu.notification("Gun picked up. Waiting for role detection to update.")
+            end
             reloadESP()
             --if playerESP then
             --	for _, v in ipairs(script.Parent:GetChildren()) do
@@ -9381,9 +9521,21 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             end,
         },
     })
+
+    table.insert(module, {
+        Type = "Toggle",
+        Args = {
+            "Only show Murderer & Sheriff labels",
+            function(Self, state)
+                roleLabelsOnly = state
+                reloadESP()
+            end,
+        },
+    })
+
     table.insert(module, {
         Type = "Text",
-        Args = { "Tools" },
+        Args = { "Combat" },
     })
 
     local instakillshoot = false
@@ -9458,6 +9610,11 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         },
     })
 
+    table.insert(module, {
+        Type = "Text",
+        Args = { "Movement" },
+    })
+
     local sideLaunchCooldown = false
     local sideLaunchMode = 1
 
@@ -9529,6 +9686,11 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
                 end)
             end,
         },
+    })
+
+    table.insert(module, {
+        Type = "Text",
+        Args = { "Knife & Weapon Tools" },
     })
 
     local function knifeThrow(silent)
@@ -9861,7 +10023,7 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
 
     table.insert(module, {
         Type = "Text",
-        Args = { "<font color='#FF0000'>Detectables</font>" },
+        Args = { "<font color='#FF0000'>Advanced</font>" },
     })
 
     table.insert(module, {
@@ -9916,6 +10078,11 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
                 end
             end,
         },
+    })
+
+    table.insert(module, {
+        Type = "Text",
+        Args = { "Player Utilities" },
     })
 
     table.insert(module, {
@@ -9997,6 +10164,11 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
                 end,
             },
         },
+    })
+
+    table.insert(module, {
+        Type = "Text",
+        Args = { "Dropped Gun Utilities" },
     })
 
     table.insert(module, {
@@ -10187,6 +10359,11 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
     -- 		end
     -- 	end,}
     -- })
+
+    table.insert(module, {
+        Type = "Text",
+        Args = { "Murderer Tools" },
+    })
 
     local killAuraCon = nil
 
