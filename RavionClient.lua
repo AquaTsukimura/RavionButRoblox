@@ -3319,6 +3319,13 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
 
                 newFloatingButton.Font = Enum.Font.Montserrat
 
+                local buttonScale = newFloatingButton:FindFirstChildWhichIsA("UIScale")
+                if not buttonScale then
+                    buttonScale = Instance.new("UIScale")
+                    buttonScale.Scale = 1
+                    buttonScale.Parent = newFloatingButton
+                end
+
                 table.insert(floatingButtonObjects, newFloatingButton)
                 local floatingButtonObjectSelf = floatingButtonObjects[#floatingButtonObjects]
 
@@ -3333,7 +3340,7 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
                 local ripple
 
                 newFloatingButton.MouseButton1Down:Connect(function(x, y)
-                    ts:Create(newFloatingButton.UIScale, TweenInfo.new(0.1), {
+                    ts:Create(buttonScale, TweenInfo.new(0.1), {
                         Scale = 0.95,
                     }):Play()
 
@@ -3351,29 +3358,39 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
                 end)
 
                 local function closeRipple()
+                    if not ripple then
+                        return
+                    end
+
                     if not getgenv().fBSFRealButton then
-                        ts:Create(newFloatingButton.UIScale, TweenInfo.new(0.1), {
+                        ts:Create(buttonScale, TweenInfo.new(0.1), {
                             Scale = 1,
                         }):Play()
                     end
 
-                    if ripple then
-                        task.spawn(function()
-                            local rippleToRemove = ripple
-                            local fade = ts:Create(
-                                rippleToRemove,
-                                TweenInfo.new(0.5, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out),
-                                {
-                                    BackgroundTransparency = 1,
-                                    Size = UDim2.fromOffset(150, 150),
-                                }
-                            )
-                            fade:Play()
-                            fade.Completed:Once(function()
+                    local rippleToRemove = ripple
+                    ripple = nil
+
+                    task.spawn(function()
+                        if not rippleToRemove.Parent then
+                            return
+                        end
+
+                        local fade = ts:Create(
+                            rippleToRemove,
+                            TweenInfo.new(0.5, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out),
+                            {
+                                BackgroundTransparency = 1,
+                                Size = UDim2.fromOffset(150, 150),
+                            }
+                        )
+                        fade:Play()
+                        fade.Completed:Once(function()
+                            if rippleToRemove.Parent then
                                 rippleToRemove:Destroy()
-                            end)
+                            end
                         end)
-                    end
+                    end)
                 end
                 UserInputService.InputEnded:Connect(function(input)
                     if
