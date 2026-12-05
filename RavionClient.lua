@@ -5834,35 +5834,60 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         return bestDirection
     end
 
-    local WALLHOP_SNAP_HOLD = 0.3
+    local WALLHOP_TURN_IN = 0.035
+    local WALLHOP_HOLD = 0.06
+    local WALLHOP_TURN_OUT = 0.045
+
+    local function turnRoot(root, hum, duration, getDirection)
+        local startRotation = root.CFrame.Rotation
+        local startTime = os.clock()
+        while true do
+            local alpha = math.clamp((os.clock() - startTime) / duration, 0, 1)
+            local eased = 1 - (1 - alpha) ^ 3
+            local direction = getDirection()
+            if direction then
+                local targetRotation = CFrame.lookAt(Vector3.zero, direction).Rotation
+                root.CFrame = CFrame.new(root.Position) * startRotation:Lerp(targetRotation, eased)
+            end
+            if alpha >= 1 then
+                return true
+            end
+            rs.Heartbeat:Wait()
+            if not root.Parent or not hum.Parent or hum.Health <= 0 then
+                return false
+            end
+        end
+    end
+
+    local function getCameraDirection()
+        local cam = workspace.CurrentCamera
+        if not cam then
+            return nil
+        end
+        local look = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+        if look.Magnitude < 0.001 then
+            return nil
+        end
+        return look.Unit
+    end
 
     local function performShiftlockSnap(root, hum, wallDirection)
         wallhopShiftlockBusy = true
 
         local previousAutoRotate = hum.AutoRotate
         hum.AutoRotate = false
-
-        local position = root.Position
-        root.CFrame = CFrame.lookAt(position, position + wallDirection)
         hum:ChangeState(Enum.HumanoidStateType.Jumping)
 
-        local startTime = os.clock()
-        while os.clock() - startTime < WALLHOP_SNAP_HOLD do
-            rs.Heartbeat:Wait()
-            if not root.Parent or not hum.Parent or hum.Health <= 0 then
-                break
-            end
-            root.CFrame = CFrame.lookAt(root.Position, root.Position + wallDirection)
+        local function toWall()
+            return wallDirection
         end
 
-        if root.Parent then
-            local cam = workspace.CurrentCamera
-            if cam then
-                local look = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
-                if look.Magnitude > 0.001 then
-                    root.CFrame = CFrame.lookAt(root.Position, root.Position + look.Unit)
-                end
-            end
+        local alive = turnRoot(root, hum, WALLHOP_TURN_IN, toWall)
+        if alive then
+            alive = turnRoot(root, hum, WALLHOP_HOLD, toWall)
+        end
+        if alive then
+            turnRoot(root, hum, WALLHOP_TURN_OUT, getCameraDirection)
         end
 
         if hum.Parent then
@@ -5902,7 +5927,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             return
         end
 
-        wallhopCooldown = now + 0.75
+        wallhopCooldown = now + 0.6
         wallhopFlash()
         task.spawn(performShiftlockSnap, root, hum, wallDirection)
     end)
