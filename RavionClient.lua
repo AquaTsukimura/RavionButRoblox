@@ -5834,7 +5834,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         return bestDirection
     end
 
-    local WALLHOP_SNAP_HOLD = 0.25
+    local WALLHOP_SNAP_HOLD = 0.3
 
     local function performShiftlockSnap(root, hum, wallDirection)
         wallhopShiftlockBusy = true
@@ -5902,7 +5902,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             return
         end
 
-        wallhopCooldown = now + 0.45
+        wallhopCooldown = now + 0.75
         wallhopFlash()
         task.spawn(performShiftlockSnap, root, hum, wallDirection)
     end)
