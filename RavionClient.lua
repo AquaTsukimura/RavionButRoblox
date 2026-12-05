@@ -5743,6 +5743,27 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     local wallhopEnabled = false
     local wallhopLastCamX = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.LookVector.X or 0
     local wallhopCooldown = 0
+
+    local WALLHOP_MODE_CAMERA = "Camera"
+    local WALLHOP_MODE_SHIFTLOCK = "Shiftlock"
+    local wallhopMode = WALLHOP_MODE_CAMERA
+    local wallhopShiftlockBusy = false
+
+    local function setWallhopMode(mode)
+        if mode ~= WALLHOP_MODE_CAMERA and mode ~= WALLHOP_MODE_SHIFTLOCK then
+            return
+        end
+
+        wallhopMode = mode
+        local cam = workspace.CurrentCamera
+        wallhopLastCamX = cam and cam.CFrame.LookVector.X or 0
+        wallhopCooldown = 0
+    end
+
+    local function getWallhopMode()
+        return wallhopMode
+    end
+
     local wallhopFlashFrame = Instance.new("Frame")
     wallhopFlashFrame.Name = "RavionWallhopFlash"
     wallhopFlashFrame.Size = UDim2.fromScale(1, 1)
@@ -5759,6 +5780,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         if wallhopFlashTween then
             wallhopFlashTween:Cancel()
         end
+
         wallhopFlashFrame.BackgroundTransparency = 0.82
         wallhopFlashTween = ts:Create(
             wallhopFlashFrame,
@@ -5769,15 +5791,14 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     end
 
     rs.RenderStepped:Connect(function()
-        if not wallhopEnabled then
-            local currentCamera = workspace.CurrentCamera
-            if currentCamera then
-                wallhopLastCamX = currentCamera.CFrame.LookVector.X
+        local cam = workspace.CurrentCamera
+        if not wallhopEnabled or wallhopMode ~= WALLHOP_MODE_CAMERA then
+            if cam then
+                wallhopLastCamX = cam.CFrame.LookVector.X
             end
             return
         end
 
-        local cam = workspace.CurrentCamera
         if not cam then
             return
         end
@@ -5798,7 +5819,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
 
         local root = char:FindFirstChild("HumanoidRootPart")
         local hum = char:FindFirstChildOfClass("Humanoid")
-        if not root or not hum or hum:GetState() == Enum.HumanoidStateType.Seated then
+        if not root or not hum or hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Seated then
             return
         end
 
@@ -5814,6 +5835,111 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         hum:ChangeState(Enum.HumanoidStateType.Jumping)
         wallhopCooldown = now + 0.45
         wallhopFlash()
+    end)
+
+    local wallhopRayAngles = {}
+    for i = 0, 7 do
+        table.insert(wallhopRayAngles, math.rad(i * 45))
+    end
+
+    local function findWallDirection(char, root)
+        local params = RaycastParams.new()
+        params.FilterDescendantsInstances = { char }
+        params.FilterType = Enum.RaycastFilterType.Exclude
+
+        local bestDistance = math.huge
+        local bestDirection = nil
+
+        for _, angle in ipairs(wallhopRayAngles) do
+            local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
+            local result = workspace:Raycast(root.Position, direction * 2.75, params)
+
+            if result
+                and result.Instance
+                and result.Instance:IsA("BasePart")
+                and result.Instance.CanCollide
+                and math.abs(result.Normal.Y) < 0.5
+                and result.Distance < bestDistance
+            then
+                bestDistance = result.Distance
+                bestDirection = direction
+            end
+        end
+
+        return bestDirection
+    end
+
+    local function performShiftlockSnap(root, hum, wallDirection)
+        wallhopShiftlockBusy = true
+
+        local previousAutoRotate = hum.AutoRotate
+        local success = pcall(function()
+            hum.AutoRotate = false
+
+            local position = root.Position
+            root.CFrame = CFrame.lookAt(position, position + wallDirection)
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+
+            rs.Heartbeat:Wait()
+
+            if root.Parent then
+                local cam = workspace.CurrentCamera
+                if cam then
+                    local look = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+                    if look.Magnitude > 0.001 then
+                        root.CFrame = CFrame.lookAt(root.Position, root.Position + look.Unit)
+                    end
+                end
+            end
+        end)
+
+        if hum.Parent then
+            hum.AutoRotate = previousAutoRotate
+        end
+
+        wallhopShiftlockBusy = false
+    end
+
+    rs.Heartbeat:Connect(function()
+        if not wallhopEnabled
+            or wallhopMode ~= WALLHOP_MODE_SHIFTLOCK
+            or wallhopShiftlockBusy
+        then
+            return
+        end
+
+        local now = os.clock()
+        if now < wallhopCooldown then
+            return
+        end
+
+        local char = wallhopPlayer.Character
+        if not char then
+            return
+        end
+
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not root
+            or not hum
+            or hum.Health <= 0
+            or hum:GetState() == Enum.HumanoidStateType.Seated
+        then
+            return
+        end
+
+        if hum.FloorMaterial ~= Enum.Material.Air then
+            return
+        end
+
+        local wallDirection = findWallDirection(char, root)
+        if not wallDirection then
+            return
+        end
+
+        wallhopCooldown = now + 0.45
+        wallhopFlash()
+        task.spawn(performShiftlockSnap, root, hum, wallDirection)
     end)
 
     local fu = require(script.Parent.FUNCTIONS)
@@ -5832,6 +5958,24 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
                 local cam = workspace.CurrentCamera
                 wallhopLastCamX = cam and cam.CFrame.LookVector.X or 0
             end,
+        },
+    })
+
+    table.insert(module, {
+        Type = "ButtonGrid",
+        Args = {
+            2,
+            {
+                Camera_Mode = function()
+                    setWallhopMode(WALLHOP_MODE_CAMERA)
+                    fu.notification("Wallhop mode: Camera")
+                end,
+
+                Shiftlock_Mode = function()
+                    setWallhopMode(WALLHOP_MODE_SHIFTLOCK)
+                    fu.notification("Wallhop mode: Shiftlock")
+                end,
+            },
         },
     })
 
