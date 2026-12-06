@@ -1111,7 +1111,7 @@ rvMark.Selectable = false
 rvMark.Parent = Converted["_CanvasGroup"]
 
 Converted["_TextLabel5"].Font = Enum.Font.GothamBold
-Converted["_TextLabel5"].Text = "RavionClient Update"
+Converted["_TextLabel5"].Text = ""
 Converted["_TextLabel5"].TextColor3 = Color3.fromRGB(150, 0, 20)
 Converted["_TextLabel5"].TextScaled = true
 Converted["_TextLabel5"].TextSize = 14
@@ -1123,6 +1123,7 @@ Converted["_TextLabel5"].BorderSizePixel = 0
 Converted["_TextLabel5"].Position = UDim2.new(0.204081595, 0, 0.447761208, 0)
 Converted["_TextLabel5"].Size = UDim2.new(0, 260, 0, 27)
 Converted["_TextLabel5"].ZIndex = 3
+Converted["_TextLabel5"].Visible = false
 Converted["_TextLabel5"].Parent = Converted["_CanvasGroup"]
 
 Converted["_CloseArea"].Text = ""
@@ -12020,9 +12021,89 @@ local function AIIGMH_routine() -- Routine: StarterGui.YARHM.Menu.CloseArea.Clos
     local MenuDrag = DraggableObject.new(script.Parent, menu, false, true)
     MenuDrag:Enable()
 
-    local OpenerMenuDrag = DraggableObject.new(script.Parent.Parent.CanvasGroup.Opener, menu, false, true)
-    OpenerMenuDrag:Enable()
-    local OpenerDraggable = true
+    local OpenerButton = script.Parent.Parent.CanvasGroup.Opener
+    local OpenerMenuDrag = DraggableObject.new(OpenerButton, menu, false, true)
+    local OpenerDraggable = false
+    OpenerButton.Active = false
+    OpenerButton.Selectable = false
+
+    local function clampOpenerPosition(position)
+        local screenGui = menu:FindFirstAncestorWhichIsA("ScreenGui")
+        local parent = menu.Parent
+        if not screenGui or not parent then
+            return position
+        end
+
+        local screenSize = screenGui.AbsoluteSize
+        local screenOrigin = screenGui.AbsolutePosition
+        local parentSize = screenSize
+        local parentOrigin = screenOrigin
+        if parent:IsA("GuiObject") then
+            parentSize = parent.AbsoluteSize
+            parentOrigin = parent.AbsolutePosition
+        end
+
+        local menuSize = menu.AbsoluteSize
+        local anchor = menu.AnchorPoint
+        local anchorX = parentOrigin.X + position.X.Scale * parentSize.X + position.X.Offset
+        local anchorY = parentOrigin.Y + position.Y.Scale * parentSize.Y + position.Y.Offset
+        local left = anchorX - menuSize.X * anchor.X
+        local top = anchorY - menuSize.Y * anchor.Y
+        local minLeft = screenOrigin.X
+        local minTop = screenOrigin.Y
+        local maxLeft = math.max(minLeft, screenOrigin.X + screenSize.X - menuSize.X)
+        local maxTop = math.max(minTop, screenOrigin.Y + screenSize.Y - menuSize.Y)
+        local clampedLeft = math.clamp(left, minLeft, maxLeft)
+        local clampedTop = math.clamp(top, minTop, maxTop)
+        local localAnchorX = clampedLeft + menuSize.X * anchor.X - parentOrigin.X
+        local localAnchorY = clampedTop + menuSize.Y * anchor.Y - parentOrigin.Y
+
+        return UDim2.new(
+            position.X.Scale,
+            localAnchorX - position.X.Scale * parentSize.X,
+            position.Y.Scale,
+            localAnchorY - position.Y.Scale * parentSize.Y
+        )
+    end
+
+    local function setOpenerDragEnabled(enabled)
+        OpenerDraggable = enabled
+        OpenerButton.Active = enabled
+
+        if enabled then
+            closedLastPos = clampOpenerPosition(closedLastPos)
+            setSpringPosGoal(closedLastPos)
+            if not OpenerMenuDrag.CanBeDragged then
+                OpenerMenuDrag:Enable()
+            end
+        elseif OpenerMenuDrag.CanBeDragged then
+            OpenerMenuDrag:Disable()
+        end
+    end
+
+    local function enableOpenerAfterCollapse()
+        setOpenerDragEnabled(false)
+
+        task.spawn(function()
+            local deadline = os.clock() + 3
+            local stableFrames = 0
+
+            while menu.Parent and os.clock() < deadline do
+                local size = menu.AbsoluteSize
+                if math.abs(size.X - 60) <= 1 and math.abs(size.Y - 60) <= 1 then
+                    stableFrames = stableFrames + 1
+                    if stableFrames >= 2 then
+                        setOpenerDragEnabled(true)
+                        return
+                    end
+                else
+                    stableFrames = 0
+                end
+
+                RunService.RenderStepped:Wait()
+            end
+        end)
+    end
 
     textHidden = false
 
@@ -12047,8 +12128,8 @@ local function AIIGMH_routine() -- Routine: StarterGui.YARHM.Menu.CloseArea.Clos
 
     OpenerMenuDrag.Dragged = function(pos)
         if OpenerDraggable then
-            closedLastPos = pos
-            setSpringPosGoal(pos)
+            closedLastPos = clampOpenerPosition(pos)
+            setSpringPosGoal(closedLastPos)
         end
     end
 
@@ -12102,7 +12183,7 @@ local function AIIGMH_routine() -- Routine: StarterGui.YARHM.Menu.CloseArea.Clos
             menu.List.Visible = false
         end)
         menu.CanvasGroup.Visible = true
-        OpenerDraggable = true
+        enableOpenerAfterCollapse()
         if closing then
             closing:Cancel()
         end
@@ -12196,8 +12277,7 @@ local function AIIGMH_routine() -- Routine: StarterGui.YARHM.Menu.CloseArea.Clos
                 menu.List.Visible = false
             end)
             menu.CanvasGroup.Visible = true
-
-            OpenerDraggable = true
+            enableOpenerAfterCollapse()
 
             if closing then
                 closing:Cancel()
@@ -12275,7 +12355,7 @@ local function AIIGMH_routine() -- Routine: StarterGui.YARHM.Menu.CloseArea.Clos
         end)
         --setSpringPosGoal(lastPos)
         setSpringSizeGoal(UDim2.fromOffset(441, 268))
-        OpenerDraggable = false
+        setOpenerDragEnabled(false)
         --script.Parent.ZIndex = script.Parent.ZIndex + 2
         menu.Area.UICorner.CornerRadius = UDim.new(0, 0)
         menu.List.Visible = true
