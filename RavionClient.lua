@@ -289,7 +289,7 @@ Converted["_YARHM"].IgnoreGuiInset = true
 Converted["_YARHM"].ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 Converted["_YARHM"].ResetOnSpawn = false
 Converted["_YARHM"].ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-Converted["_YARHM"].Name = "Ravion Client"
+Converted["_YARHM"].Name = "RavionClient"
 Converted["_YARHM"].Parent = game:GetService("CoreGui")
 
 Converted["_MenuButton"].Font = Enum.Font.GothamBold
@@ -5843,12 +5843,13 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     end)
 
     local wallhopRayAngles = {}
-    for i = 0, 15 do
-        table.insert(wallhopRayAngles, math.rad(i * 22.5))
+    for i = 0, 31 do
+        table.insert(wallhopRayAngles, math.rad(i * 11.25))
     end
 
-    local WALLHOP_RAY_DISTANCE = 4.15
-    local WALLHOP_RAY_START_OFFSET = 0.4
+    local WALLHOP_RAY_DISTANCE = 2.0
+    local WALLHOP_RAY_START_OFFSET = 0.25
+    local WALLHOP_CONTACT_TOLERANCE = 0.14
     local WALLHOP_RAY_HEIGHTS = { -0.65, 0, 0.85 }
 
     local function castWallhopRay(origin, direction, params, char)
@@ -5892,21 +5893,37 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             end
         end
 
-        local bestDistance = math.huge
+        local bestGap = math.huge
         local bestDirection = nil
+        local rootRight = root.CFrame.RightVector
+        local rootLook = root.CFrame.LookVector
+        local halfRootWidth = root.Size.X * 0.5
+        local halfRootDepth = root.Size.Z * 0.5
 
         for _, angle in ipairs(wallhopRayAngles) do
             local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
             if not preferred or direction:Dot(preferred) >= 0.15 then
+                local projectedRadius = math.abs(direction:Dot(rootRight)) * halfRootWidth
+                    + math.abs(direction:Dot(rootLook)) * halfRootDepth
+
                 for _, height in ipairs(WALLHOP_RAY_HEIGHTS) do
                     local origin = root.Position
                         + Vector3.new(0, height, 0)
                         - direction * WALLHOP_RAY_START_OFFSET
                     local result = castWallhopRay(origin, direction, params, char)
 
-                    if result and result.Distance < bestDistance then
-                        bestDistance = result.Distance
-                        bestDirection = direction
+                    if result then
+                        local surfaceGap = result.Distance
+                            - WALLHOP_RAY_START_OFFSET
+                            - projectedRadius
+
+                        if surfaceGap <= WALLHOP_CONTACT_TOLERANCE and surfaceGap < bestGap then
+                            local intoWall = Vector3.new(-result.Normal.X, 0, -result.Normal.Z)
+                            if intoWall.Magnitude > 0.001 then
+                                bestGap = surfaceGap
+                                bestDirection = intoWall.Unit
+                            end
+                        end
                     end
                 end
             end
@@ -9374,6 +9391,11 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
 
     local fastFlickEnabled = false
     local FAST_FLICK_TIME_MULTIPLIER = 0.05
+    local GHOST_FLICK_TIME_MULTIPLIER = 0.05
+    local GHOST_FLICK_MIN_SPIN_TIME = 0.06
+    local GHOST_FLICK_ZOOM_IN_TIME = 0.12
+    local GHOST_FLICK_ZOOM_OUT_TIME = 0.12
+    local GHOST_FLICK_FIRST_PERSON_DISTANCE = 0.25
 
     table.insert(module, {
         Type = "Toggle",
@@ -9521,7 +9543,14 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         local returnTime = math.max(FLICK.returnTime * timeMultiplier, 0.001)
         local holdTime = fastFlick and 0.01
             or math.clamp(localplayer:GetNetworkPing() * 1.5 + 0.04, FLICK.minHoldTime, FLICK.maxHoldTime)
-        local ghostFirstPersonDistance = math.min(cameraDistance, 0.35)
+        local ghostSpinTime = math.max(
+            FLICK.speedTime * GHOST_FLICK_TIME_MULTIPLIER,
+            GHOST_FLICK_MIN_SPIN_TIME
+        )
+        local ghostFirstPersonDistance = math.min(
+            cameraDistance,
+            GHOST_FLICK_FIRST_PERSON_DISTANCE
+        )
         local ghostShotFired = false
         local currentYaw = nil
         local physicsConnection = nil
@@ -9618,26 +9647,43 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             local now = os.clock()
 
             if ghostFlick then
-                local alpha = math.clamp((now - startTime) / speedTime, 0, 1)
-                local yaw = originalYaw - TWO_PI * alpha
-                local distance
+                local elapsed = now - startTime
+                local zoomInEnd = GHOST_FLICK_ZOOM_IN_TIME
+                local spinEnd = zoomInEnd + ghostSpinTime
+                local flickEnd = spinEnd + GHOST_FLICK_ZOOM_OUT_TIME
 
-                if alpha < 0.5 then
-                    local zoomAlpha = flickEaseInOut(alpha * 2)
-                    distance = cameraDistance + (ghostFirstPersonDistance - cameraDistance) * zoomAlpha
+                if elapsed < zoomInEnd then
+                    local zoomAlpha = flickEaseInOut(math.clamp(elapsed / GHOST_FLICK_ZOOM_IN_TIME, 0, 1))
+                    local distance = cameraDistance
+                        + (ghostFirstPersonDistance - cameraDistance) * zoomAlpha
+                    apply(originalYaw, distance)
+                elseif elapsed < spinEnd then
+                    local spinAlpha = math.clamp(
+                        (elapsed - zoomInEnd) / ghostSpinTime,
+                        0,
+                        1
+                    )
+                    local yaw = originalYaw - TWO_PI * spinAlpha
+
+                    if not ghostShotFired and spinAlpha >= 0.5 then
+                        ghostShotFired = true
+                        apply(originalYaw - math.pi, ghostFirstPersonDistance)
+                        pcall(fire)
+                    end
+
+                    apply(yaw, ghostFirstPersonDistance)
                 else
-                    local zoomAlpha = flickEaseInOut((alpha - 0.5) * 2)
-                    distance = ghostFirstPersonDistance + (cameraDistance - ghostFirstPersonDistance) * zoomAlpha
+                    local zoomAlpha = flickEaseInOut(math.clamp(
+                        (elapsed - spinEnd) / GHOST_FLICK_ZOOM_OUT_TIME,
+                        0,
+                        1
+                    ))
+                    local distance = ghostFirstPersonDistance
+                        + (cameraDistance - ghostFirstPersonDistance) * zoomAlpha
+                    apply(originalYaw - TWO_PI, distance)
                 end
 
-                if not ghostShotFired and alpha >= 0.5 then
-                    ghostShotFired = true
-                    apply(originalYaw - math.pi, ghostFirstPersonDistance)
-                    pcall(fire)
-                end
-
-                apply(yaw, distance)
-                if alpha >= 1 then
+                if elapsed >= flickEnd then
                     finished = true
                 end
                 return
