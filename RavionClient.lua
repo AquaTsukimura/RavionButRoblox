@@ -289,7 +289,7 @@ Converted["_YARHM"].IgnoreGuiInset = true
 Converted["_YARHM"].ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 Converted["_YARHM"].ResetOnSpawn = false
 Converted["_YARHM"].ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-Converted["_YARHM"].Name = "RavionClient"
+Converted["_YARHM"].Name = "Ravion Client"
 Converted["_YARHM"].Parent = game:GetService("CoreGui")
 
 Converted["_MenuButton"].Font = Enum.Font.GothamBold
@@ -5797,6 +5797,8 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         wallhopFlashTween:Play()
     end
 
+    local findWallDirection
+
     rs.RenderStepped:Connect(function()
         local cam = workspace.CurrentCamera
         if not wallhopEnabled or wallhopMode ~= WALLHOP_MODE_CAMERA then
@@ -5830,12 +5832,8 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             return
         end
 
-        local params = RaycastParams.new()
-        params.FilterDescendantsInstances = { char }
-        params.FilterType = Enum.RaycastFilterType.Exclude
-        local hit = workspace:Raycast(root.Position, root.CFrame.LookVector * 3, params)
-
-        if not hit or not hit.Instance or not hit.Instance:IsA("BasePart") or not hit.Instance.CanCollide then
+        local wallDirection = findWallDirection and findWallDirection(char, root, root.CFrame.LookVector)
+        if not wallDirection then
             return
         end
 
@@ -5845,31 +5843,72 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     end)
 
     local wallhopRayAngles = {}
-    for i = 0, 7 do
-        table.insert(wallhopRayAngles, math.rad(i * 45))
+    for i = 0, 15 do
+        table.insert(wallhopRayAngles, math.rad(i * 22.5))
     end
 
-    local function findWallDirection(char, root)
+    local WALLHOP_RAY_DISTANCE = 4.15
+    local WALLHOP_RAY_START_OFFSET = 0.4
+    local WALLHOP_RAY_HEIGHTS = { -0.65, 0, 0.85 }
+
+    local function castWallhopRay(origin, direction, params, char)
+        local ignored = { char }
+
+        for attempt = 1, 6 do
+            params.FilterDescendantsInstances = ignored
+            local result = workspace:Raycast(origin, direction * WALLHOP_RAY_DISTANCE, params)
+            if not result then
+                return nil
+            end
+
+            local instance = result.Instance
+            local collidable = instance == workspace.Terrain
+                or (instance:IsA("BasePart") and instance.CanCollide)
+            local isSideSurface = math.abs(result.Normal.Y) < 0.65
+
+            if collidable and isSideSurface then
+                return result
+            end
+
+            table.insert(ignored, instance)
+        end
+
+        return nil
+    end
+
+    findWallDirection = function(char, root, preferredDirection)
         local params = RaycastParams.new()
-        params.FilterDescendantsInstances = { char }
         params.FilterType = Enum.RaycastFilterType.Exclude
+        params.IgnoreWater = true
+        params.RespectCanCollide = true
+
+        local preferred = nil
+        if preferredDirection then
+            preferred = Vector3.new(preferredDirection.X, 0, preferredDirection.Z)
+            if preferred.Magnitude > 0.001 then
+                preferred = preferred.Unit
+            else
+                preferred = nil
+            end
+        end
 
         local bestDistance = math.huge
         local bestDirection = nil
 
         for _, angle in ipairs(wallhopRayAngles) do
             local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
-            local result = workspace:Raycast(root.Position, direction * 2.75, params)
+            if not preferred or direction:Dot(preferred) >= 0.15 then
+                for _, height in ipairs(WALLHOP_RAY_HEIGHTS) do
+                    local origin = root.Position
+                        + Vector3.new(0, height, 0)
+                        - direction * WALLHOP_RAY_START_OFFSET
+                    local result = castWallhopRay(origin, direction, params, char)
 
-            if result
-                and result.Instance
-                and result.Instance:IsA("BasePart")
-                and result.Instance.CanCollide
-                and math.abs(result.Normal.Y) < 0.5
-                and result.Distance < bestDistance
-            then
-                bestDistance = result.Distance
-                bestDirection = direction
+                    if result and result.Distance < bestDistance then
+                        bestDistance = result.Distance
+                        bestDirection = direction
+                    end
+                end
             end
         end
 
@@ -5991,6 +6030,8 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
 
     local wallhopAnchorY = nil
     local wallhopLastHop = 0
+    local wallhopLastScan = 0
+    local WALLHOP_SCAN_INTERVAL = 0.04
 
     rs.Heartbeat:Connect(function()
         if not wallhopEnabled or wallhopShiftlockBusy then
@@ -6028,6 +6069,11 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             wallhopAnchorY = nil
             return
         end
+
+        if now - wallhopLastScan < WALLHOP_SCAN_INTERVAL then
+            return
+        end
+        wallhopLastScan = now
 
         local wallDirection = findWallDirection(char, root)
         if not wallDirection then
@@ -9326,16 +9372,16 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         maxDuration = 2.5,
     }
 
-    local ghostFlickEnabled = false
-    local GHOST_FLICK_TIME_MULTIPLIER = 0.05
+    local fastFlickEnabled = false
+    local FAST_FLICK_TIME_MULTIPLIER = 0.05
 
     table.insert(module, {
         Type = "Toggle",
         Args = {
-            "Ghost Flick mode",
+            "Fast Flick mode",
             function(Self, state)
-                ghostFlickEnabled = state
-                fu.notification("Ghost Flick mode " .. (state and "enabled." or "disabled."))
+                fastFlickEnabled = state
+                fu.notification("Fast Flick mode " .. (state and "enabled." or "disabled."))
             end,
         },
     })
@@ -9435,7 +9481,7 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         return root.Position
     end
 
-    local function runFlick(char, hum, myRoot, target)
+    local function runFlick(char, hum, myRoot, target, flickType)
         local cam = workspace.CurrentCamera
         if not cam then
             return
@@ -9468,19 +9514,23 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         local focusOffset = originalFocus.Position - myRoot.Position
         local cameraDistance = (originalCFrame.Position - originalFocus.Position).Magnitude
 
-        local ghostFlick = ghostFlickEnabled
-        local timeMultiplier = ghostFlick and GHOST_FLICK_TIME_MULTIPLIER or 1
+        local ghostFlick = flickType == "Ghost"
+        local fastFlick = fastFlickEnabled and not ghostFlick
+        local timeMultiplier = fastFlick and FAST_FLICK_TIME_MULTIPLIER or 1
         local speedTime = math.max(FLICK.speedTime * timeMultiplier, 0.001)
         local returnTime = math.max(FLICK.returnTime * timeMultiplier, 0.001)
-        local holdTime = ghostFlick and 0.01
+        local holdTime = fastFlick and 0.01
             or math.clamp(localplayer:GetNetworkPing() * 1.5 + 0.04, FLICK.minHoldTime, FLICK.maxHoldTime)
+        local ghostFirstPersonDistance = math.min(cameraDistance, 0.35)
+        local ghostShotFired = false
         local currentYaw = nil
         local physicsConnection = nil
 
-        local function poseCFrame(pitch, yaw)
+        local function poseCFrame(pitch, yaw, distance)
             local rotation = CFrame.fromOrientation(pitch, yaw, originalRoll)
             local focusPosition = myRoot.Position + focusOffset
-            return CFrame.new(focusPosition - rotation.LookVector * cameraDistance) * rotation, focusPosition
+            local cameraOffset = distance or cameraDistance
+            return CFrame.new(focusPosition - rotation.LookVector * cameraOffset) * rotation, focusPosition
         end
 
         local restored = false
@@ -9512,7 +9562,7 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
 
             pcall(function()
                 if myRoot.Parent then
-                    local cameraCFrame, focusPosition = poseCFrame(originalPitch, originalYaw)
+                    local cameraCFrame, focusPosition = poseCFrame(originalPitch, originalYaw, cameraDistance)
                     cam.CFrame = cameraCFrame
                     cam.Focus = CFrame.new(focusPosition)
                 else
@@ -9532,8 +9582,8 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             myRoot.AssemblyAngularVelocity = Vector3.new()
         end
 
-        local function apply(yaw)
-            local cameraCFrame, focusPosition = poseCFrame(originalPitch, yaw)
+        local function apply(yaw, distance)
+            local cameraCFrame, focusPosition = poseCFrame(originalPitch, yaw, distance)
             cam.CFrame = cameraCFrame
             cam.Focus = CFrame.new(focusPosition)
             currentYaw = yaw
@@ -9566,8 +9616,34 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             end
 
             local now = os.clock()
-            local yaw
 
+            if ghostFlick then
+                local alpha = math.clamp((now - startTime) / speedTime, 0, 1)
+                local yaw = originalYaw - TWO_PI * alpha
+                local distance
+
+                if alpha < 0.5 then
+                    local zoomAlpha = flickEaseInOut(alpha * 2)
+                    distance = cameraDistance + (ghostFirstPersonDistance - cameraDistance) * zoomAlpha
+                else
+                    local zoomAlpha = flickEaseInOut((alpha - 0.5) * 2)
+                    distance = ghostFirstPersonDistance + (cameraDistance - ghostFirstPersonDistance) * zoomAlpha
+                end
+
+                if not ghostShotFired and alpha >= 0.5 then
+                    ghostShotFired = true
+                    apply(originalYaw - math.pi, ghostFirstPersonDistance)
+                    pcall(fire)
+                end
+
+                apply(yaw, distance)
+                if alpha >= 1 then
+                    finished = true
+                end
+                return
+            end
+
+            local yaw
             if phase == 1 then
                 local alpha = math.clamp((now - phaseStart) / speedTime, 0, 1)
                 yaw = originalYaw - FLICK.spin * flickEaseOut(alpha)
@@ -9626,7 +9702,7 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
         end
     end
 
-    local function doFlickShoot()
+    local function doFlickShoot(flickType)
         if flickCooldown then
             return
         end
@@ -9651,7 +9727,7 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
 
         flickCooldown = true
         task.spawn(function()
-            local ok, err = pcall(runFlick, char, hum, myRoot, target)
+            local ok, err = pcall(runFlick, char, hum, myRoot, target, flickType)
             if not ok then
                 warn("Ravion FlickShoot error:", err)
             end
@@ -9886,6 +9962,16 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
             "Flick Shoot Murderer",
             function()
                 doFlickShoot()
+            end,
+        },
+    })
+
+    table.insert(module, {
+        Type = "Button",
+        Args = {
+            "Ghost Flick",
+            function()
+                doFlickShoot("Ghost")
             end,
         },
     })
