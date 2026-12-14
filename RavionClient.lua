@@ -6167,6 +6167,11 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     local BOMB_JUMP_DELAY = 0.15
     local BOMB_JUMP_CODE = 50
     local bombJumpLastActivation = 0
+    local BOMB_TOOL_NAMES = {"GoldBomb", "FakeBomb"}
+    local AUTO_BOMB_JUMP_COOLDOWN = 1.5
+    local autoBombJumpEnabled = false
+    local autoBombJumpLastActivation = 0
+    local bombJumpManualInProgress = false
 
     local function ReplicateBomb(bombName)
         local remotes = bombJumpReplicatedStorage:FindFirstChild("Remotes")
@@ -6192,23 +6197,42 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
 
         local humanoid = character:FindFirstChildOfClass("Humanoid")
         local root = character:FindFirstChild("HumanoidRootPart")
-        if not humanoid or not root then
+        if not humanoid or not root or humanoid.Health <= 0 then
             return
         end
 
         local backpack = bombJumpPlayer:FindFirstChildOfClass("Backpack")
-        local bomb = character:FindFirstChild("GoldBomb")
+        local bomb = nil
 
-        if not bomb then
-            ReplicateBomb("GoldBomb")
+        for _, bombName in ipairs(BOMB_TOOL_NAMES) do
+            bomb = character:FindFirstChild(bombName)
+            if bomb then
+                break
+            end
+        end
 
-            if backpack then
-                local toolInBackpack = backpack:FindFirstChild("GoldBomb")
-                    or backpack:WaitForChild("GoldBomb", 0.5)
+        if not bomb and backpack then
+            for _, bombName in ipairs(BOMB_TOOL_NAMES) do
+                local tool = backpack:FindFirstChild(bombName)
+                if tool and tool:IsA("Tool") then
+                    humanoid:EquipTool(tool)
+                    bomb = tool
+                    break
+                end
+            end
+        end
 
-                if toolInBackpack and toolInBackpack:IsA("Tool") then
-                    humanoid:EquipTool(toolInBackpack)
-                    bomb = toolInBackpack
+        if not bomb and backpack then
+            for _, bombName in ipairs(BOMB_TOOL_NAMES) do
+                ReplicateBomb(bombName)
+
+                local tool = backpack:FindFirstChild(bombName)
+                    or backpack:WaitForChild(bombName, 0.5)
+
+                if tool and tool:IsA("Tool") then
+                    humanoid:EquipTool(tool)
+                    bomb = tool
+                    break
                 end
             end
         end
@@ -6217,7 +6241,9 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             return
         end
 
-        local remote = bomb:FindFirstChild("Remote") or bomb:WaitForChild("Remote", 0.5)
+        local remote = bomb:FindFirstChild("Remote")
+            or bomb:WaitForChild("Remote", 0.5)
+
         if not remote or not remote:IsA("RemoteEvent") then
             return
         end
@@ -6227,7 +6253,15 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         local position = root.Position - Vector3.new(0, 3, 0)
         local bombCFrame = CFrame.new(position)
 
-        remote:FireServer(bombCFrame, BOMB_JUMP_CODE)
+        bombJumpManualInProgress = true
+        local fired = pcall(function()
+            remote:FireServer(bombCFrame, BOMB_JUMP_CODE)
+        end)
+        bombJumpManualInProgress = false
+
+        if not fired then
+            return
+        end
 
         task.wait(BOMB_JUMP_DELAY)
 
@@ -6258,6 +6292,17 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     }
 
     table.insert(module, bombJumpItem)
+
+    table.insert(module, {
+        Type = "Toggle",
+        Args = {
+            "Auto Bomb Jump",
+            function(Self, state)
+                autoBombJumpEnabled = state
+                autoBombJumpLastActivation = 0
+            end,
+        },
+    })
 
     task.defer(function()
         local savedPosition = YARHMPointSave:get("Bomb Jump")
@@ -11438,13 +11483,68 @@ local function WFGBMJ_routine() -- Routine: StarterGui.YARHM.Flee the Facility
             if NamecallMethod == "FireServer" then
                 local numArgs = select("#", ...)
                 local Args = { ... }
+                local modified = false
+                local jumpCharacter = nil
+                local jumpHumanoid = nil
 
                 if Args[1] == "SetPlayerMinigameResult" and getgenv().antifail then
                     print("Minigame result - Intercepting result to true")
                     Args[2] = true
-
-                    return OldNameCall(Self, table.unpack(Args, 1, numArgs))
+                    modified = true
                 end
+
+                if autoBombJumpEnabled
+                    and not bombJumpManualInProgress
+                    and Self:IsA("RemoteEvent")
+                    and Self.Name == "Remote"
+                then
+                    local bomb = Self.Parent
+                    local bombName = bomb and bomb.Name
+
+                    if bombName == "GoldBomb" or bombName == "FakeBomb" then
+                        local character = bombJumpPlayer.Character
+                        local humanoid = character
+                            and character:FindFirstChildOfClass("Humanoid")
+                        local root = character
+                            and character:FindFirstChild("HumanoidRootPart")
+
+                        if character and humanoid and root and humanoid.Health > 0 then
+                            local position = root.Position - Vector3.new(0, 3, 0)
+
+                            Args[1] = CFrame.new(position)
+                            Args[2] = BOMB_JUMP_CODE
+                            numArgs = math.max(numArgs, 2)
+                            modified = true
+
+                            local now = os.clock()
+                            if now - autoBombJumpLastActivation >= AUTO_BOMB_JUMP_COOLDOWN then
+                                autoBombJumpLastActivation = now
+                                jumpCharacter = character
+                                jumpHumanoid = humanoid
+                            end
+                        end
+                    end
+                end
+
+                local result
+                if modified then
+                    result = OldNameCall(Self, table.unpack(Args, 1, numArgs))
+                else
+                    result = OldNameCall(Self, ...)
+                end
+
+                if jumpCharacter and jumpHumanoid then
+                    task.delay(BOMB_JUMP_DELAY, function()
+                        if bombJumpPlayer.Character == jumpCharacter
+                            and jumpHumanoid.Parent
+                            and jumpHumanoid.Health > 0
+                        then
+                            jumpHumanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                        end
+                    end)
+                end
+
+                return result
             end
 
             return OldNameCall(Self, ...)
