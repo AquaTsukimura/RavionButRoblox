@@ -6388,7 +6388,6 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     local autoBombJumpEnabled = false
     local autoBombJumpLastActivation = 0
     local autoBombJumpLoggedBombs = setmetatable({}, { __mode = "k" })
-    local bombJumpManualInProgress = false
     local antifail = false
 
     local function ReplicateBomb(bombName)
@@ -6466,20 +6465,20 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             return
         end
 
-        bombJumpLastActivation = os.clock()
+        local activationOk, activationError = pcall(function()
+            if not bomb:IsA("Tool") then
+                error("Selected bomb is not a Tool")
+            end
 
-        local position = root.Position - Vector3.new(0, 3, 0)
-        local bombCFrame = CFrame.new(position)
-
-        bombJumpManualInProgress = true
-        local fired = pcall(function()
-            remote:FireServer(bombCFrame, BOMB_JUMP_CODE)
+            bomb:Activate()
         end)
-        bombJumpManualInProgress = false
 
-        if not fired then
+        if not activationOk then
+            warn("[Ravion] Bomb Jump activation failed: " .. tostring(activationError))
             return
         end
+
+        bombJumpLastActivation = os.clock()
 
         task.wait(BOMB_JUMP_DELAY)
 
@@ -6554,7 +6553,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     end
 
     local function rewriteBombJumpArguments(remote, arguments, argumentCount)
-        if not autoBombJumpEnabled or bombJumpManualInProgress or autoBombJumpHookDepth > 0 then
+        if not autoBombJumpEnabled or autoBombJumpHookDepth > 0 then
             return false, nil, nil, argumentCount
         end
 
@@ -6563,26 +6562,26 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             return false, nil, nil, argumentCount
         end
 
-        -- Only rewrite the bomb-placement payload. The same Remote can also
-        -- carry other state/update messages; those must remain untouched.
-        if argumentCount < 2 then
-            return false, nil, nil, argumentCount
+        -- The bomb remote's first parameter is a string in this game.
+        -- Locate the position payload without changing the action string or
+        -- shifting any of the game's original arguments.
+        local positionIndex = nil
+        local codeFound = false
+
+        for index = 1, argumentCount do
+            local value = arguments[index]
+            if value == BOMB_JUMP_CODE then
+                codeFound = true
+            end
+
+            local valueType = typeof(value)
+            if not positionIndex and (valueType == "CFrame" or valueType == "Vector3") then
+                positionIndex = index
+            end
         end
 
-        local positionType = typeof(arguments[1])
-        if (positionType ~= "CFrame" and positionType ~= "Vector3")
-            or arguments[2] ~= BOMB_JUMP_CODE
-        then
+        if not positionIndex or not codeFound then
             return false, nil, nil, argumentCount
-        end
-
-        if not autoBombJumpLoggedBombs[remote] then
-            autoBombJumpLoggedBombs[remote] = true
-            local remotePath = "unknown remote path"
-            pcall(function()
-                remotePath = remote:GetFullName()
-            end)
-            print("[Ravion] Auto Bomb Jump matched " .. bomb.Name .. " | " .. remotePath)
         end
 
         local character = bombJumpPlayer.Character
@@ -6593,8 +6592,28 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             return false, nil, nil, argumentCount
         end
 
-        arguments[1] = CFrame.new(root.Position - Vector3.new(0, 3, 0))
-        arguments[2] = BOMB_JUMP_CODE
+        local position = root.Position - Vector3.new(0, 3, 0)
+        if typeof(arguments[positionIndex]) == "CFrame" then
+            arguments[positionIndex] = CFrame.new(position)
+        else
+            arguments[positionIndex] = position
+        end
+
+        if not autoBombJumpLoggedBombs[remote] then
+            autoBombJumpLoggedBombs[remote] = true
+            local remotePath = "unknown remote path"
+            pcall(function()
+                remotePath = remote:GetFullName()
+            end)
+            print(
+                "[Ravion] Auto Bomb Jump matched "
+                .. bomb.Name
+                .. " | "
+                .. remotePath
+                .. " | position argument #"
+                .. tostring(positionIndex)
+            )
+        end
 
         local jumpCharacter = nil
         local jumpHumanoid = nil
@@ -6711,61 +6730,8 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         warn("[Ravion] Auto Bomb Jump: hookmetamethod is unavailable")
     end
 
-    -- Also catch direct method-reference calls, while leaving unrelated calls alone.
-    local directFireServerInstalled = false
-    if type(hookfunction) == "function" then
-        local probe = Instance.new("RemoteEvent")
-        local fireServerMethod = probe.FireServer
-        local directOriginal = nil
-
-        local directWrapper = makeCClosure(function(remote, ...)
-            local argumentCount = select("#", ...)
-            local arguments = { ... }
-            local modified, jumpCharacter, jumpHumanoid
-
-            modified, jumpCharacter, jumpHumanoid, argumentCount =
-                rewriteBombJumpArguments(remote, arguments, argumentCount)
-
-            if not modified then
-                return directOriginal(remote, ...)
-            end
-
-            autoBombJumpHookDepth = autoBombJumpHookDepth + 1
-            local callOk, result = pcall(
-                forwardModifiedArguments,
-                directOriginal,
-                remote,
-                arguments,
-                argumentCount
-            )
-            autoBombJumpHookDepth = math.max(0, autoBombJumpHookDepth - 1)
-
-            if not callOk then
-                error(result, 0)
-            end
-
-            finishAutomaticBombJump(jumpCharacter, jumpHumanoid)
-            return result
-        end)
-
-        local ok, originalOrError = pcall(function()
-            return hookfunction(fireServerMethod, directWrapper)
-        end)
-
-        if ok and type(originalOrError) == "function" then
-            directOriginal = originalOrError
-            directFireServerInstalled = true
-            print("[Ravion] Auto Bomb Jump: direct client FireServer hook installed")
-        else
-            warn("[Ravion] Auto Bomb Jump: direct FireServer hook failed: " .. tostring(originalOrError))
-        end
-        probe:Destroy()
-    else
-        warn("[Ravion] Auto Bomb Jump: hookfunction is unavailable; direct method calls cannot be intercepted")
-    end
-
-    if not namecallInstalled and not directFireServerInstalled then
-        warn("[Ravion] Auto Bomb Jump: no outgoing client interception hook was installed")
+    if not namecallInstalled then
+        warn("[Ravion] Auto Bomb Jump: client __namecall hook was not installed")
     end
 
     task.defer(function()
