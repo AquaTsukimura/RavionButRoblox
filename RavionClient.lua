@@ -5848,44 +5848,101 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         wallhopFlash()
     end)
 
+    -- Wall contact probes start at the exact forward boundary of the root footprint.
+    -- Each lateral ray uses a line/box intersection so corner probes cannot start outside the body.
     local wallhopRayAngles = {}
     for i = 0, 31 do
         table.insert(wallhopRayAngles, math.rad(i * 11.25))
     end
 
-    local WALLHOP_RAY_DISTANCE = 2.0
-    local WALLHOP_RAY_START_OFFSET = 0.25
-    local WALLHOP_CONTACT_TOLERANCE = 0.14
-    local WALLHOP_RAY_HEIGHTS = { -0.65, 0, 0.85 }
+    local WALLHOP_RAY_DISTANCE = 0.18
+    local WALLHOP_EDGE_INSET = 0.035
+    local WALLHOP_CONTACT_TOLERANCE = 0.05
+    local WALLHOP_RAY_HEIGHT_FRACTIONS = { -0.65, 0, 0.65 }
+    local WALLHOP_SIDE_SAMPLE_FRACTION = 0.68
 
-    local function castWallhopRay(origin, direction, params, char)
-        local ignored = { char }
-
-        for attempt = 1, 6 do
-            params.FilterDescendantsInstances = ignored
-            local result = workspace:Raycast(origin, direction * WALLHOP_RAY_DISTANCE, params)
-            if not result then
-                return nil
-            end
-
-            local instance = result.Instance
-            local collidable = instance == workspace.Terrain
-                or (instance:IsA("BasePart") and instance.CanCollide)
-            local isSideSurface = math.abs(result.Normal.Y) < 0.65
-
-            if collidable and isSideSurface then
-                return result
-            end
-
-            table.insert(ignored, instance)
+    local function castWallhopContactRay(origin, direction, params)
+        local result = workspace:Raycast(origin, direction * WALLHOP_RAY_DISTANCE, params)
+        if not result then
+            return nil
         end
 
-        return nil
+        local instance = result.Instance
+        local collidable = instance == workspace.Terrain
+            or (instance:IsA("BasePart") and instance.CanCollide)
+        if not collidable then
+            return nil
+        end
+
+        -- Reject floors, ceilings, and grazing hits on the back of unrelated geometry.
+        if math.abs(result.Normal.Y) > 0.45 then
+            return nil
+        end
+
+        if result.Normal:Dot(-direction) < 0.55 then
+            return nil
+        end
+
+        local contactGap = result.Distance - WALLHOP_EDGE_INSET
+        if contactGap < -0.025 or contactGap > WALLHOP_CONTACT_TOLERANCE then
+            return nil
+        end
+
+        return result, math.max(contactGap, 0)
+    end
+
+    local function getWallhopEdgeDistance(
+        direction,
+        tangent,
+        sideOffset,
+        rootRight,
+        rootLook,
+        halfWidth,
+        halfDepth
+    )
+        local directionRight = direction:Dot(rootRight)
+        local directionLook = direction:Dot(rootLook)
+        local tangentRight = tangent:Dot(rootRight)
+        local tangentLook = tangent:Dot(rootLook)
+        local offsetRight = tangentRight * sideOffset
+        local offsetLook = tangentLook * sideOffset
+
+        local entryDistance = -math.huge
+        local exitDistance = math.huge
+
+        if math.abs(directionRight) < 0.0001 then
+            if math.abs(offsetRight) > halfWidth then
+                return nil
+            end
+        else
+            local first = (-halfWidth - offsetRight) / directionRight
+            local second = (halfWidth - offsetRight) / directionRight
+            entryDistance = math.max(entryDistance, math.min(first, second))
+            exitDistance = math.min(exitDistance, math.max(first, second))
+        end
+
+        if math.abs(directionLook) < 0.0001 then
+            if math.abs(offsetLook) > halfDepth then
+                return nil
+            end
+        else
+            local first = (-halfDepth - offsetLook) / directionLook
+            local second = (halfDepth - offsetLook) / directionLook
+            entryDistance = math.max(entryDistance, math.min(first, second))
+            exitDistance = math.min(exitDistance, math.max(first, second))
+        end
+
+        if exitDistance < math.max(entryDistance, 0) then
+            return nil
+        end
+
+        return exitDistance
     end
 
     findWallDirection = function(char, root, preferredDirection)
         local params = RaycastParams.new()
         params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = { char }
         params.IgnoreWater = true
         params.RespectCanCollide = true
 
@@ -5899,35 +5956,58 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             end
         end
 
+        local rootRight = Vector3.new(root.CFrame.RightVector.X, 0, root.CFrame.RightVector.Z)
+        local rootLook = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+        if rootRight.Magnitude < 0.001 or rootLook.Magnitude < 0.001 then
+            return nil
+        end
+        rootRight = rootRight.Unit
+        rootLook = rootLook.Unit
+
+        local halfWidth = math.max(root.Size.X * 0.5, 0.35)
+        local halfDepth = math.max(root.Size.Z * 0.5, 0.35)
+        local halfHeight = math.max(root.Size.Y * 0.5, 0.75)
         local bestGap = math.huge
         local bestDirection = nil
-        local rootRight = root.CFrame.RightVector
-        local rootLook = root.CFrame.LookVector
-        local halfRootWidth = root.Size.X * 0.5
-        local halfRootDepth = root.Size.Z * 0.5
 
         for _, angle in ipairs(wallhopRayAngles) do
             local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
             if not preferred or direction:Dot(preferred) >= 0.15 then
-                local projectedRadius = math.abs(direction:Dot(rootRight)) * halfRootWidth
-                    + math.abs(direction:Dot(rootLook)) * halfRootDepth
+                local tangent = Vector3.new(-direction.Z, 0, direction.X)
+                local lateralRadius = math.abs(tangent:Dot(rootRight)) * halfWidth
+                    + math.abs(tangent:Dot(rootLook)) * halfDepth
 
-                for _, height in ipairs(WALLHOP_RAY_HEIGHTS) do
-                    local origin = root.Position
-                        + Vector3.new(0, height, 0)
-                        - direction * WALLHOP_RAY_START_OFFSET
-                    local result = castWallhopRay(origin, direction, params, char)
+                local sideOffsets = {
+                    0,
+                    -lateralRadius * WALLHOP_SIDE_SAMPLE_FRACTION,
+                    lateralRadius * WALLHOP_SIDE_SAMPLE_FRACTION,
+                }
 
-                    if result then
-                        local surfaceGap = result.Distance
-                            - WALLHOP_RAY_START_OFFSET
-                            - projectedRadius
+                for _, sideOffset in ipairs(sideOffsets) do
+                    local edgeDistance = getWallhopEdgeDistance(
+                        direction,
+                        tangent,
+                        sideOffset,
+                        rootRight,
+                        rootLook,
+                        halfWidth,
+                        halfDepth
+                    )
 
-                        if surfaceGap <= WALLHOP_CONTACT_TOLERANCE and surfaceGap < bestGap then
-                            local intoWall = Vector3.new(-result.Normal.X, 0, -result.Normal.Z)
-                            if intoWall.Magnitude > 0.001 then
-                                bestGap = surfaceGap
-                                bestDirection = intoWall.Unit
+                    if edgeDistance then
+                        for _, heightFraction in ipairs(WALLHOP_RAY_HEIGHT_FRACTIONS) do
+                            local origin = root.Position
+                                + direction * (edgeDistance - WALLHOP_EDGE_INSET)
+                                + tangent * sideOffset
+                                + Vector3.new(0, halfHeight * heightFraction, 0)
+
+                            local result, contactGap = castWallhopContactRay(origin, direction, params)
+                            if result and contactGap < bestGap then
+                                local intoWall = Vector3.new(-result.Normal.X, 0, -result.Normal.Z)
+                                if intoWall.Magnitude > 0.001 then
+                                    bestGap = contactGap
+                                    bestDirection = intoWall.Unit
+                                end
                             end
                         end
                     end
@@ -5938,9 +6018,9 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         return bestDirection
     end
 
-    local WALLHOP_TURN_IN = 0.08
-    local WALLHOP_HOLD = 0.04
-    local WALLHOP_TURN_OUT = 0.12
+    local WALLHOP_SNAP_IN_FRAMES = 2
+    local WALLHOP_SNAP_HOLD_FRAMES = 1
+    local WALLHOP_SNAP_OUT_FRAMES = 2
     local WALLHOP_MAX_TURN = math.rad(70)
     local WALLHOP_Y_TOLERANCE = 1.5
 
@@ -5974,40 +6054,22 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         return yawFromDirection(flat)
     end
 
-    local function easeInOut(alpha)
-        return alpha * alpha * (3 - 2 * alpha)
-    end
-
-    local function easeOut(alpha)
-        return 1 - (1 - alpha) ^ 2
-    end
-
-    local function easeHold()
-        return 1
-    end
-
-    local function turnRoot(root, hum, duration, ease, getTargetYaw)
+    local function rotateRootAcrossFrames(root, hum, targetYaw, frameCount)
         local _, startYaw = root.CFrame:ToOrientation()
-        local startTime = os.clock()
+        local deltaYaw = shortestAngle(startYaw, targetYaw)
 
-        while true do
-            local alpha = math.clamp((os.clock() - startTime) / duration, 0, 1)
-            local target = getTargetYaw()
-
-            if target then
-                local yaw = startYaw + shortestAngle(startYaw, target) * ease(alpha)
-                root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
-            end
-
-            if alpha >= 1 then
-                return true
-            end
-
+        for frame = 1, frameCount do
             rs.Heartbeat:Wait()
             if not root.Parent or not hum.Parent or hum.Health <= 0 then
                 return false
             end
+
+            local alpha = frame / frameCount
+            local yaw = startYaw + deltaYaw * alpha
+            root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
         end
+
+        return true
     end
 
     local function performShiftlockSnap(root, hum, wallDirection)
@@ -6017,30 +6079,36 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         local success = pcall(function()
             hum.AutoRotate = false
 
+            local startingCameraYaw = getCameraYaw()
+            local _, startingRootYaw = root.CFrame:ToOrientation()
             local wallYaw = yawFromDirection(wallDirection)
-            local camYaw = getCameraYaw()
             local targetYaw = wallYaw
 
-            if camYaw then
-                targetYaw = camYaw + math.clamp(
-                    shortestAngle(camYaw, wallYaw),
+            if startingCameraYaw then
+                targetYaw = startingCameraYaw + math.clamp(
+                    shortestAngle(startingCameraYaw, wallYaw),
                     -WALLHOP_MAX_TURN,
                     WALLHOP_MAX_TURN
                 )
             end
 
-            local function toWall()
-                return targetYaw
-            end
-
             hum:ChangeState(Enum.HumanoidStateType.Jumping)
 
-            local alive = turnRoot(root, hum, WALLHOP_TURN_IN, easeInOut, toWall)
+            -- Two Heartbeat steps make the snap visible across frames without tweening.
+            local alive = rotateRootAcrossFrames(root, hum, targetYaw, WALLHOP_SNAP_IN_FRAMES)
             if alive then
-                alive = turnRoot(root, hum, WALLHOP_HOLD, easeHold, toWall)
+                for _ = 1, WALLHOP_SNAP_HOLD_FRAMES do
+                    rs.Heartbeat:Wait()
+                    if not root.Parent or not hum.Parent or hum.Health <= 0 then
+                        alive = false
+                        break
+                    end
+                end
             end
+
             if alive then
-                turnRoot(root, hum, WALLHOP_TURN_OUT, easeOut, getCameraYaw)
+                local returnYaw = getCameraYaw() or startingCameraYaw or startingRootYaw
+                rotateRootAcrossFrames(root, hum, returnYaw, WALLHOP_SNAP_OUT_FRAMES)
             end
         end)
 
