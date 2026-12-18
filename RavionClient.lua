@@ -5747,13 +5747,16 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     local WALLHOP_MODE_CAMERA = "Camera"
     local WALLHOP_MODE_SHIFTLOCK = "Shiftlock"
     local WALLHOP_MODE_SHIFTLOCK_RISABLE = "ShiftlockRisable"
+    local WALLHOP_MODE_CLICK = "Click"
     local wallhopMode = WALLHOP_MODE_CAMERA
     local wallhopShiftlockBusy = false
+    local wallhopClickButton = nil
 
     local function isValidWallhopMode(mode)
         return mode == WALLHOP_MODE_CAMERA
             or mode == WALLHOP_MODE_SHIFTLOCK
             or mode == WALLHOP_MODE_SHIFTLOCK_RISABLE
+            or mode == WALLHOP_MODE_CLICK
     end
 
     local function setWallhopMode(mode)
@@ -5762,6 +5765,9 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         end
 
         wallhopMode = mode
+        if wallhopClickButton then
+            wallhopClickButton.Visible = mode == WALLHOP_MODE_CLICK
+        end
         local cam = workspace.CurrentCamera
         wallhopLastCamX = cam and cam.CFrame.LookVector.X or 0
         wallhopCooldown = 0
@@ -6045,6 +6051,42 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         wallhopShiftlockBusy = false
     end
 
+    local function triggerClickWallhop()
+        if not wallhopEnabled or wallhopMode ~= WALLHOP_MODE_CLICK then
+            return
+        end
+
+        local now = os.clock()
+        if wallhopShiftlockBusy or now < wallhopCooldown then
+            return
+        end
+
+        local char = wallhopPlayer.Character
+        if not char then
+            return
+        end
+
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not root
+            or not hum
+            or hum.Health <= 0
+            or hum:GetState() == Enum.HumanoidStateType.Seated
+            or hum.FloorMaterial ~= Enum.Material.Air
+        then
+            return
+        end
+
+        local wallDirection = findWallDirection(char, root)
+        if not wallDirection then
+            return
+        end
+
+        wallhopCooldown = now + 0.45
+        wallhopFlash()
+        task.spawn(performShiftlockSnap, root, hum, wallDirection)
+    end
+
     local wallhopAnchorY = nil
     local wallhopLastHop = 0
     local wallhopLastScan = 0
@@ -6141,7 +6183,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     table.insert(module, {
         Type = "ButtonGrid",
         Args = {
-            3,
+            2,
             {
                 Camera_Mode = function()
                     setWallhopMode(WALLHOP_MODE_CAMERA)
@@ -6157,9 +6199,42 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
                     setWallhopMode(WALLHOP_MODE_SHIFTLOCK_RISABLE)
                     fu.notification("Wallhop mode: ShiftlockRisable")
                 end,
+
+                Click_Mode = function()
+                    setWallhopMode(WALLHOP_MODE_CLICK)
+                    fu.notification("Wallhop mode: Click")
+                end,
             },
         },
     })
+
+    local wallhopClickItem = {
+        Type = "Button",
+        Args = {
+            "Wallhop Click",
+            function()
+                triggerClickWallhop()
+            end,
+        },
+    }
+
+    table.insert(module, wallhopClickItem)
+
+    task.defer(function()
+        local savedPosition = YARHMPointSave:get("Wallhop Click")
+        fu.createFloatingButton(
+            wallhopClickItem,
+            Instance.new("TextButton"),
+            "Wallhop Click",
+            savedPosition ~= nil
+        )
+
+        local floatingButtons = getgenv().YARHM and getgenv().YARHM.FloatingButtons
+        wallhopClickButton = floatingButtons and floatingButtons:FindFirstChild("Wallhop Click")
+        if wallhopClickButton then
+            wallhopClickButton.Visible = wallhopMode == WALLHOP_MODE_CLICK
+        end
+    end)
 
     local bombJumpPlayer = Players.LocalPlayer
     local bombJumpReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6171,7 +6246,9 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     local AUTO_BOMB_JUMP_COOLDOWN = 1.5
     local autoBombJumpEnabled = false
     local autoBombJumpLastActivation = 0
+    local autoBombJumpLoggedBombs = {}
     local bombJumpManualInProgress = false
+    local antifail = false
 
     local function ReplicateBomb(bombName)
         local remotes = bombJumpReplicatedStorage:FindFirstChild("Remotes")
@@ -6300,9 +6377,294 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             function(Self, state)
                 autoBombJumpEnabled = state
                 autoBombJumpLastActivation = 0
+                print("[Ravion] Auto Bomb Jump " .. (state and "enabled" or "disabled"))
             end,
         },
     })
+
+    local bombRemoteOwners = setmetatable({}, { __mode = "k" })
+    local autoBombJumpHookDepth = 0
+
+    local function isBombContainer(instance)
+        return instance ~= nil
+            and (instance.Name == "GoldBomb" or instance.Name == "FakeBomb")
+    end
+
+    local function registerBombContainer(bomb)
+        if not isBombContainer(bomb) then
+            return
+        end
+
+        for _, descendant in ipairs(bomb:GetDescendants()) do
+            if descendant:IsA("RemoteEvent") then
+                bombRemoteOwners[descendant] = bomb
+            end
+        end
+
+        bomb.DescendantAdded:Connect(function(descendant)
+            if descendant:IsA("RemoteEvent") then
+                bombRemoteOwners[descendant] = bomb
+            end
+        end)
+    end
+
+    local function scanBombContainers(container)
+        if not container then
+            return
+        end
+
+        if isBombContainer(container) then
+            registerBombContainer(container)
+        end
+
+        for _, descendant in ipairs(container:GetDescendants()) do
+            if isBombContainer(descendant) then
+                registerBombContainer(descendant)
+            end
+        end
+    end
+
+    local function findBombFromRemote(remote)
+        if typeof(remote) ~= "Instance" or not remote:IsA("RemoteEvent") then
+            return nil
+        end
+
+        local cachedBomb = bombRemoteOwners[remote]
+        if cachedBomb and cachedBomb.Parent then
+            return cachedBomb
+        end
+
+        local current = remote.Parent
+        local depth = 0
+        while current and current ~= game and depth < 32 do
+            if isBombContainer(current) then
+                bombRemoteOwners[remote] = current
+                return current
+            end
+            current = current.Parent
+            depth = depth + 1
+        end
+
+        return nil
+    end
+
+    local function rewriteBombJumpArguments(remote, arguments, argumentCount)
+        if not autoBombJumpEnabled or bombJumpManualInProgress or autoBombJumpHookDepth > 0 then
+            return false, nil, nil, argumentCount
+        end
+
+        local bomb = findBombFromRemote(remote)
+        if not bomb then
+            return false, nil, nil, argumentCount
+        end
+
+        if not autoBombJumpLoggedBombs[remote] then
+            autoBombJumpLoggedBombs[remote] = true
+            local remotePath = "unknown remote path"
+            pcall(function()
+                remotePath = remote:GetFullName()
+            end)
+            print("[Ravion] Auto Bomb Jump matched " .. bomb.Name .. " | " .. remotePath)
+        end
+
+        local character = bombJumpPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+
+        if not character or not humanoid or not root or humanoid.Health <= 0 then
+            return false, nil, nil, argumentCount
+        end
+
+        arguments[1] = CFrame.new(root.Position - Vector3.new(0, 3, 0))
+        arguments[2] = BOMB_JUMP_CODE
+        argumentCount = math.max(argumentCount, 2)
+
+        local jumpCharacter = nil
+        local jumpHumanoid = nil
+        local now = os.clock()
+        if now - autoBombJumpLastActivation >= AUTO_BOMB_JUMP_COOLDOWN then
+            autoBombJumpLastActivation = now
+            jumpCharacter = character
+            jumpHumanoid = humanoid
+        end
+
+        return true, jumpCharacter, jumpHumanoid, argumentCount
+    end
+
+    local function finishAutomaticBombJump(character, humanoid)
+        if not character or not humanoid then
+            return
+        end
+
+        task.delay(BOMB_JUMP_DELAY, function()
+            if bombJumpPlayer.Character == character
+                and humanoid.Parent
+                and humanoid.Health > 0
+            then
+                humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+            end
+        end)
+    end
+
+    local function makeCClosure(callback)
+        if type(newcclosure) == "function" then
+            return newcclosure(callback)
+        end
+        return callback
+    end
+
+    -- Cache actual RemoteEvent instances when bombs enter the player's inventory/character.
+    local function watchBombContainer(container)
+        if not container then
+            return
+        end
+
+        scanBombContainers(container)
+        container.DescendantAdded:Connect(function(descendant)
+            if isBombContainer(descendant) then
+                registerBombContainer(descendant)
+                return
+            end
+
+            if descendant:IsA("RemoteEvent") then
+                local current = descendant.Parent
+                local depth = 0
+                while current and current ~= container and depth < 32 do
+                    if isBombContainer(current) then
+                        bombRemoteOwners[descendant] = current
+                        break
+                    end
+                    current = current.Parent
+                    depth = depth + 1
+                end
+            end
+        end)
+    end
+
+    local bombBackpack = bombJumpPlayer:FindFirstChildOfClass("Backpack")
+    watchBombContainer(bombBackpack)
+    watchBombContainer(bombJumpPlayer.Character)
+
+    bombJumpPlayer.CharacterAdded:Connect(function(character)
+        task.defer(function()
+            watchBombContainer(character)
+        end)
+    end)
+
+    bombJumpPlayer.ChildAdded:Connect(function(child)
+        if child:IsA("Backpack") then
+            watchBombContainer(child)
+        end
+    end)
+
+    local namecallOriginal = nil
+    local namecallWrapper = makeCClosure(function(remote, ...)
+        local method = getnamecallmethod()
+        if method ~= "FireServer" then
+            return namecallOriginal(remote, ...)
+        end
+
+        local argumentCount = select("#", ...)
+        local arguments = { ... }
+        local modified = false
+        local jumpCharacter = nil
+        local jumpHumanoid = nil
+
+        if arguments[1] == "SetPlayerMinigameResult" and antifail then
+            arguments[2] = true
+            modified = true
+        end
+
+        local bombModified, bombCharacter, bombHumanoid
+        bombModified, bombCharacter, bombHumanoid, argumentCount =
+            rewriteBombJumpArguments(remote, arguments, argumentCount)
+
+        if bombModified then
+            modified = true
+            jumpCharacter = bombCharacter
+            jumpHumanoid = bombHumanoid
+        end
+
+        autoBombJumpHookDepth = autoBombJumpHookDepth + 1
+        local callOk, result = pcall(function()
+            return namecallOriginal(remote, table.unpack(arguments, 1, argumentCount))
+        end)
+        autoBombJumpHookDepth = math.max(0, autoBombJumpHookDepth - 1)
+
+        if not callOk then
+            error(result, 0)
+        end
+
+        finishAutomaticBombJump(jumpCharacter, jumpHumanoid)
+        return result
+    end)
+
+    local namecallInstalled = false
+    if type(hookmetamethod) == "function" then
+        local ok, originalOrError = pcall(function()
+            return hookmetamethod(game, "__namecall", namecallWrapper)
+        end)
+
+        if ok and type(originalOrError) == "function" then
+            namecallOriginal = originalOrError
+            namecallInstalled = true
+            print("[Ravion] Auto Bomb Jump: client __namecall hook installed")
+        else
+            warn("[Ravion] Auto Bomb Jump: __namecall hook failed: " .. tostring(originalOrError))
+        end
+    else
+        warn("[Ravion] Auto Bomb Jump: hookmetamethod is unavailable")
+    end
+
+    -- Catch direct calls that use a previously captured RemoteEvent.FireServer reference.
+    local directFireServerInstalled = false
+    if type(hookfunction) == "function" then
+        local probe = Instance.new("RemoteEvent")
+        local fireServerMethod = probe.FireServer
+
+        local directOriginal = nil
+        local directWrapper = makeCClosure(function(remote, ...)
+            local argumentCount = select("#", ...)
+            local arguments = { ... }
+            local modified, jumpCharacter, jumpHumanoid
+
+            modified, jumpCharacter, jumpHumanoid, argumentCount =
+                rewriteBombJumpArguments(remote, arguments, argumentCount)
+
+            autoBombJumpHookDepth = autoBombJumpHookDepth + 1
+            local callOk, result = pcall(function()
+                return directOriginal(remote, table.unpack(arguments, 1, argumentCount))
+            end)
+            autoBombJumpHookDepth = math.max(0, autoBombJumpHookDepth - 1)
+
+            if not callOk then
+                error(result, 0)
+            end
+
+            finishAutomaticBombJump(jumpCharacter, jumpHumanoid)
+            return result
+        end)
+
+        local ok, originalOrError = pcall(function()
+            return hookfunction(fireServerMethod, directWrapper)
+        end)
+
+        if ok and type(originalOrError) == "function" then
+            directOriginal = originalOrError
+            directFireServerInstalled = true
+            print("[Ravion] Auto Bomb Jump: direct client FireServer hook installed")
+        else
+            warn("[Ravion] Auto Bomb Jump: direct FireServer hook failed: " .. tostring(originalOrError))
+        end
+        probe:Destroy()
+    else
+        warn("[Ravion] Auto Bomb Jump: hookfunction is unavailable; direct method calls cannot be intercepted")
+    end
+
+    if not namecallInstalled and not directFireServerInstalled then
+        warn("[Ravion] Auto Bomb Jump: no outgoing client interception hook was installed")
+    end
+
 
     task.defer(function()
         local savedPosition = YARHMPointSave:get("Bomb Jump")
@@ -11468,88 +11830,6 @@ local function WFGBMJ_routine() -- Routine: StarterGui.YARHM.Flee the Facility
     local wslock = false
     local ws = 18
 
-    local antifail = false
-
-    task.spawn(function()
-        if game:GetService("RunService"):IsStudio() then
-            return
-        end
-
-        local OldNameCall = nil
-
-        OldNameCall = hookmetamethod(game, "__namecall", function(Self, ...)
-            local NamecallMethod = getnamecallmethod()
-
-            if NamecallMethod == "FireServer" then
-                local numArgs = select("#", ...)
-                local Args = { ... }
-                local modified = false
-                local jumpCharacter = nil
-                local jumpHumanoid = nil
-
-                if Args[1] == "SetPlayerMinigameResult" and getgenv().antifail then
-                    print("Minigame result - Intercepting result to true")
-                    Args[2] = true
-                    modified = true
-                end
-
-                if autoBombJumpEnabled
-                    and not bombJumpManualInProgress
-                    and Self:IsA("RemoteEvent")
-                    and Self.Name == "Remote"
-                then
-                    local bomb = Self.Parent
-                    local bombName = bomb and bomb.Name
-
-                    if bombName == "GoldBomb" or bombName == "FakeBomb" then
-                        local character = bombJumpPlayer.Character
-                        local humanoid = character
-                            and character:FindFirstChildOfClass("Humanoid")
-                        local root = character
-                            and character:FindFirstChild("HumanoidRootPart")
-
-                        if character and humanoid and root and humanoid.Health > 0 then
-                            local position = root.Position - Vector3.new(0, 3, 0)
-
-                            Args[1] = CFrame.new(position)
-                            Args[2] = BOMB_JUMP_CODE
-                            numArgs = math.max(numArgs, 2)
-                            modified = true
-
-                            local now = os.clock()
-                            if now - autoBombJumpLastActivation >= AUTO_BOMB_JUMP_COOLDOWN then
-                                autoBombJumpLastActivation = now
-                                jumpCharacter = character
-                                jumpHumanoid = humanoid
-                            end
-                        end
-                    end
-                end
-
-                local result
-                if modified then
-                    result = OldNameCall(Self, table.unpack(Args, 1, numArgs))
-                else
-                    result = OldNameCall(Self, ...)
-                end
-
-                if jumpCharacter and jumpHumanoid then
-                    task.delay(BOMB_JUMP_DELAY, function()
-                        if bombJumpPlayer.Character == jumpCharacter
-                            and jumpHumanoid.Parent
-                            and jumpHumanoid.Health > 0
-                        then
-                            jumpHumanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-                        end
-                    end)
-                end
-
-                return result
-            end
-
-            return OldNameCall(Self, ...)
-        end)
-    end)
 
     table.insert(module, {
         Type = "ButtonGrid",
