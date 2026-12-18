@@ -6387,7 +6387,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     local AUTO_BOMB_JUMP_COOLDOWN = 1.5
     local autoBombJumpEnabled = false
     local autoBombJumpLastActivation = 0
-    local autoBombJumpLoggedBombs = {}
+    local autoBombJumpLoggedBombs = setmetatable({}, { __mode = "k" })
     local bombJumpManualInProgress = false
     local antifail = false
 
@@ -6523,7 +6523,6 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         },
     })
 
-    local bombRemoteOwners = setmetatable({}, { __mode = "k" })
     local autoBombJumpHookDepth = 0
 
     local function isBombContainer(instance)
@@ -6531,57 +6530,22 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             and (instance.Name == "GoldBomb" or instance.Name == "FakeBomb")
     end
 
-    local function registerBombContainer(bomb)
-        if not isBombContainer(bomb) then
-            return
-        end
-
-        for _, descendant in ipairs(bomb:GetDescendants()) do
-            if descendant:IsA("RemoteEvent") then
-                bombRemoteOwners[descendant] = bomb
-            end
-        end
-
-        bomb.DescendantAdded:Connect(function(descendant)
-            if descendant:IsA("RemoteEvent") then
-                bombRemoteOwners[descendant] = bomb
-            end
-        end)
-    end
-
-    local function scanBombContainers(container)
-        if not container then
-            return
-        end
-
-        if isBombContainer(container) then
-            registerBombContainer(container)
-        end
-
-        for _, descendant in ipairs(container:GetDescendants()) do
-            if isBombContainer(descendant) then
-                registerBombContainer(descendant)
-            end
-        end
-    end
-
     local function findBombFromRemote(remote)
-        if typeof(remote) ~= "Instance" or not remote:IsA("RemoteEvent") then
+        if typeof(remote) ~= "Instance"
+            or not remote:IsA("RemoteEvent")
+            or remote.Name ~= "Remote"
+        then
             return nil
-        end
-
-        local cachedBomb = bombRemoteOwners[remote]
-        if cachedBomb and cachedBomb.Parent then
-            return cachedBomb
         end
 
         local current = remote.Parent
         local depth = 0
+
         while current and current ~= game and depth < 32 do
             if isBombContainer(current) then
-                bombRemoteOwners[remote] = current
                 return current
             end
+
             current = current.Parent
             depth = depth + 1
         end
@@ -6596,6 +6560,19 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
 
         local bomb = findBombFromRemote(remote)
         if not bomb then
+            return false, nil, nil, argumentCount
+        end
+
+        -- Only rewrite the bomb-placement payload. The same Remote can also
+        -- carry other state/update messages; those must remain untouched.
+        if argumentCount < 2 then
+            return false, nil, nil, argumentCount
+        end
+
+        local positionType = typeof(arguments[1])
+        if (positionType ~= "CFrame" and positionType ~= "Vector3")
+            or arguments[2] ~= BOMB_JUMP_CODE
+        then
             return false, nil, nil, argumentCount
         end
 
@@ -6618,7 +6595,6 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
 
         arguments[1] = CFrame.new(root.Position - Vector3.new(0, 3, 0))
         arguments[2] = BOMB_JUMP_CODE
-        argumentCount = math.max(argumentCount, 2)
 
         local jumpCharacter = nil
         local jumpHumanoid = nil
@@ -6654,49 +6630,16 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         return callback
     end
 
-    -- Cache actual RemoteEvent instances when bombs enter the player's inventory/character.
-    local function watchBombContainer(container)
-        if not container then
-            return
+    local unpackArguments = table.unpack or unpack
+
+    local function forwardModifiedArguments(original, remote, arguments, argumentCount)
+        if type(unpackArguments) == "function" then
+            return original(remote, unpackArguments(arguments, 1, argumentCount))
         end
 
-        scanBombContainers(container)
-        container.DescendantAdded:Connect(function(descendant)
-            if isBombContainer(descendant) then
-                registerBombContainer(descendant)
-                return
-            end
-
-            if descendant:IsA("RemoteEvent") then
-                local current = descendant.Parent
-                local depth = 0
-                while current and current ~= container and depth < 32 do
-                    if isBombContainer(current) then
-                        bombRemoteOwners[descendant] = current
-                        break
-                    end
-                    current = current.Parent
-                    depth = depth + 1
-                end
-            end
-        end)
+        -- Lua 5.1 fallback. Bomb placement uses the first two arguments.
+        return original(remote, arguments[1], arguments[2])
     end
-
-    local bombBackpack = bombJumpPlayer:FindFirstChildOfClass("Backpack")
-    watchBombContainer(bombBackpack)
-    watchBombContainer(bombJumpPlayer.Character)
-
-    bombJumpPlayer.CharacterAdded:Connect(function(character)
-        task.defer(function()
-            watchBombContainer(character)
-        end)
-    end)
-
-    bombJumpPlayer.ChildAdded:Connect(function(child)
-        if child:IsA("Backpack") then
-            watchBombContainer(child)
-        end
-    end)
 
     local namecallOriginal = nil
     local namecallWrapper = makeCClosure(function(remote, ...)
@@ -6726,14 +6669,25 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             jumpHumanoid = bombHumanoid
         end
 
-        autoBombJumpHookDepth = autoBombJumpHookDepth + 1
-        local callOk, result = pcall(function()
-            return namecallOriginal(remote, table.unpack(arguments, 1, argumentCount))
-        end)
-        autoBombJumpHookDepth = math.max(0, autoBombJumpHookDepth - 1)
+        local result
+        if modified then
+            autoBombJumpHookDepth = autoBombJumpHookDepth + 1
+            local callOk, callResult = pcall(
+                forwardModifiedArguments,
+                namecallOriginal,
+                remote,
+                arguments,
+                argumentCount
+            )
+            autoBombJumpHookDepth = math.max(0, autoBombJumpHookDepth - 1)
 
-        if not callOk then
-            error(result, 0)
+            if not callOk then
+                error(callResult, 0)
+            end
+            result = callResult
+        else
+            -- Forward non-bomb calls verbatim. Do not rebuild their argument list.
+            result = namecallOriginal(remote, ...)
         end
 
         finishAutomaticBombJump(jumpCharacter, jumpHumanoid)
@@ -6757,13 +6711,13 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         warn("[Ravion] Auto Bomb Jump: hookmetamethod is unavailable")
     end
 
-    -- Catch direct calls that use a previously captured RemoteEvent.FireServer reference.
+    -- Also catch direct method-reference calls, while leaving unrelated calls alone.
     local directFireServerInstalled = false
     if type(hookfunction) == "function" then
         local probe = Instance.new("RemoteEvent")
         local fireServerMethod = probe.FireServer
-
         local directOriginal = nil
+
         local directWrapper = makeCClosure(function(remote, ...)
             local argumentCount = select("#", ...)
             local arguments = { ... }
@@ -6772,10 +6726,18 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             modified, jumpCharacter, jumpHumanoid, argumentCount =
                 rewriteBombJumpArguments(remote, arguments, argumentCount)
 
+            if not modified then
+                return directOriginal(remote, ...)
+            end
+
             autoBombJumpHookDepth = autoBombJumpHookDepth + 1
-            local callOk, result = pcall(function()
-                return directOriginal(remote, table.unpack(arguments, 1, argumentCount))
-            end)
+            local callOk, result = pcall(
+                forwardModifiedArguments,
+                directOriginal,
+                remote,
+                arguments,
+                argumentCount
+            )
             autoBombJumpHookDepth = math.max(0, autoBombJumpHookDepth - 1)
 
             if not callOk then
@@ -6805,7 +6767,6 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     if not namecallInstalled and not directFireServerInstalled then
         warn("[Ravion] Auto Bomb Jump: no outgoing client interception hook was installed")
     end
-
 
     task.defer(function()
         local savedPosition = YARHMPointSave:get("Bomb Jump")
