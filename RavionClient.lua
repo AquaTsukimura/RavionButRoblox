@@ -5848,21 +5848,80 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         wallhopFlash()
     end)
 
-    -- Wall contact probes start at the exact forward boundary of the root footprint.
-    -- Each lateral ray uses a line/box intersection so corner probes cannot start outside the body.
+    -- Hybrid wall detection:
+    -- 1) Blockcasts a compact body-shaped volume in a 360-degree fan.
+    -- 2) Falls back to layered rays when a shape cast cannot confirm a surface.
+    -- The cast collision group follows the character so map collision groups are respected.
     local wallhopRayAngles = {}
-    for i = 0, 31 do
-        table.insert(wallhopRayAngles, math.rad(i * 11.25))
+    for i = 0, 47 do
+        table.insert(wallhopRayAngles, math.rad(i * 7.5))
     end
 
-    local WALLHOP_RAY_DISTANCE = 0.18
-    local WALLHOP_EDGE_INSET = 0.035
-    local WALLHOP_CONTACT_TOLERANCE = 0.05
-    local WALLHOP_RAY_HEIGHT_FRACTIONS = { -0.65, 0, 0.65 }
-    local WALLHOP_SIDE_SAMPLE_FRACTION = 0.68
+    local WALLHOP_BLOCKCAST_DISTANCE = 0.48
+    local WALLHOP_BLOCKCAST_HEIGHT_OFFSETS = { -0.34, 0.34 }
+    local WALLHOP_RAY_INSET = 0.06
+    local WALLHOP_RAY_DISTANCE = 0.56
+    local WALLHOP_RAY_MIN_GAP = -0.16
+    local WALLHOP_RAY_MAX_GAP = 0.42
+    local WALLHOP_SURFACE_NORMAL_Y_LIMIT = 0.82
+    local WALLHOP_SURFACE_FACING_LIMIT = 0.20
+    local WALLHOP_RAY_HEIGHT_FRACTIONS = { -0.78, 0, 0.78 }
+    local wallhopBlockcastSupported = true
 
-    local function castWallhopContactRay(origin, direction, params)
-        local result = workspace:Raycast(origin, direction * WALLHOP_RAY_DISTANCE, params)
+    local function getWallhopCoreSize(char, root)
+        local width = root.Size.X
+        local height = root.Size.Y
+        local depth = root.Size.Z
+
+        local torsoNames = { "Torso", "UpperTorso", "LowerTorso" }
+        for _, torsoName in ipairs(torsoNames) do
+            local torso = char:FindFirstChild(torsoName)
+            if torso and torso:IsA("BasePart") then
+                width = math.max(width, torso.Size.X)
+                height = math.max(height, torso.Size.Y)
+                depth = math.max(depth, torso.Size.Z)
+            end
+        end
+
+        return Vector3.new(width, height, depth)
+    end
+
+    local function getWallhopProbeParams(char, root)
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = { char }
+        params.IgnoreWater = true
+        params.RespectCanCollide = true
+
+        -- Raycasts should test the same collision group as the actual character.
+        pcall(function()
+            params.CollisionGroup = root.CollisionGroup
+        end)
+
+        return params
+    end
+
+    local function getWallhopFootprintExit(direction, rootRight, rootLook, halfWidth, halfDepth)
+        local rightAmount = math.abs(direction:Dot(rootRight))
+        local lookAmount = math.abs(direction:Dot(rootLook))
+        local exitDistance = math.huge
+
+        if rightAmount > 0.0001 then
+            exitDistance = math.min(exitDistance, halfWidth / rightAmount)
+        end
+
+        if lookAmount > 0.0001 then
+            exitDistance = math.min(exitDistance, halfDepth / lookAmount)
+        end
+
+        if exitDistance == math.huge then
+            return nil
+        end
+
+        return exitDistance
+    end
+
+    local function getWallhopHitData(result, direction, gap, minimumGap, maximumGap)
         if not result then
             return nil
         end
@@ -5874,79 +5933,37 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             return nil
         end
 
-        -- Reject floors, ceilings, and grazing hits on the back of unrelated geometry.
-        if math.abs(result.Normal.Y) > 0.45 then
+        local normal = result.Normal
+        if math.abs(normal.Y) > WALLHOP_SURFACE_NORMAL_Y_LIMIT then
             return nil
         end
 
-        if result.Normal:Dot(-direction) < 0.55 then
+        local facing = normal:Dot(-direction)
+        if facing < WALLHOP_SURFACE_FACING_LIMIT then
             return nil
         end
 
-        local contactGap = result.Distance - WALLHOP_EDGE_INSET
-        if contactGap < -0.025 or contactGap > WALLHOP_CONTACT_TOLERANCE then
+        if gap < minimumGap or gap > maximumGap then
             return nil
         end
 
-        return result, math.max(contactGap, 0)
-    end
-
-    local function getWallhopEdgeDistance(
-        direction,
-        tangent,
-        sideOffset,
-        rootRight,
-        rootLook,
-        halfWidth,
-        halfDepth
-    )
-        local directionRight = direction:Dot(rootRight)
-        local directionLook = direction:Dot(rootLook)
-        local tangentRight = tangent:Dot(rootRight)
-        local tangentLook = tangent:Dot(rootLook)
-        local offsetRight = tangentRight * sideOffset
-        local offsetLook = tangentLook * sideOffset
-
-        local entryDistance = -math.huge
-        local exitDistance = math.huge
-
-        if math.abs(directionRight) < 0.0001 then
-            if math.abs(offsetRight) > halfWidth then
-                return nil
-            end
-        else
-            local first = (-halfWidth - offsetRight) / directionRight
-            local second = (halfWidth - offsetRight) / directionRight
-            entryDistance = math.max(entryDistance, math.min(first, second))
-            exitDistance = math.min(exitDistance, math.max(first, second))
-        end
-
-        if math.abs(directionLook) < 0.0001 then
-            if math.abs(offsetLook) > halfDepth then
-                return nil
-            end
-        else
-            local first = (-halfDepth - offsetLook) / directionLook
-            local second = (halfDepth - offsetLook) / directionLook
-            entryDistance = math.max(entryDistance, math.min(first, second))
-            exitDistance = math.min(exitDistance, math.max(first, second))
-        end
-
-        if exitDistance < math.max(entryDistance, 0) then
+        local wallDirection = Vector3.new(-normal.X, 0, -normal.Z)
+        if wallDirection.Magnitude < 0.001 then
             return nil
         end
 
-        return exitDistance
+        -- Prefer the closest, most front-facing surface while allowing angled walls.
+        local score = math.max(gap, 0)
+            + (1 - facing) * 0.12
+            + math.abs(normal.Y) * 0.06
+
+        return wallDirection.Unit, score
     end
 
     findWallDirection = function(char, root, preferredDirection)
-        local params = RaycastParams.new()
-        params.FilterType = Enum.RaycastFilterType.Exclude
-        params.FilterDescendantsInstances = { char }
-        params.IgnoreWater = true
-        params.RespectCanCollide = true
-
+        local params = getWallhopProbeParams(char, root)
         local preferred = nil
+
         if preferredDirection then
             preferred = Vector3.new(preferredDirection.X, 0, preferredDirection.Z)
             if preferred.Magnitude > 0.001 then
@@ -5956,38 +5973,82 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             end
         end
 
-        local rootRight = Vector3.new(root.CFrame.RightVector.X, 0, root.CFrame.RightVector.Z)
         local rootLook = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-        if rootRight.Magnitude < 0.001 or rootLook.Magnitude < 0.001 then
+        if rootLook.Magnitude < 0.001 then
             return nil
         end
-        rootRight = rootRight.Unit
         rootLook = rootLook.Unit
+        local rootRight = Vector3.new(-rootLook.Z, 0, rootLook.X)
 
-        local halfWidth = math.max(root.Size.X * 0.5, 0.35)
-        local halfDepth = math.max(root.Size.Z * 0.5, 0.35)
-        local halfHeight = math.max(root.Size.Y * 0.5, 0.75)
-        local bestGap = math.huge
+        local coreSize = getWallhopCoreSize(char, root)
+        local halfWidth = math.max(coreSize.X * 0.5, 0.4)
+        local halfDepth = math.max(coreSize.Z * 0.5, 0.4)
+        local halfHeight = math.max(coreSize.Y * 0.5, 0.75)
+
+        -- A slightly shrunken torso-shaped box avoids starting the cast inside
+        -- the wall when the character is already at normal contact distance.
+        local blockSize = Vector3.new(
+            math.max(coreSize.X * 0.92, 1.1),
+            math.max(coreSize.Y * 0.72, 1.0),
+            math.max(coreSize.Z * 0.92, 0.72)
+        )
+
+        local rayHeightOffsets = {}
+        for _, fraction in ipairs(WALLHOP_RAY_HEIGHT_FRACTIONS) do
+            table.insert(rayHeightOffsets, halfHeight * fraction)
+        end
+
+        local bestScore = math.huge
         local bestDirection = nil
 
-        for _, angle in ipairs(wallhopRayAngles) do
+        for angleIndex, angle in ipairs(wallhopRayAngles) do
             local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
-            if not preferred or direction:Dot(preferred) >= 0.15 then
-                local tangent = Vector3.new(-direction.Z, 0, direction.X)
-                local lateralRadius = math.abs(tangent:Dot(rootRight)) * halfWidth
-                    + math.abs(tangent:Dot(rootLook)) * halfDepth
 
-                local sideOffsets = {
-                    0,
-                    -lateralRadius * WALLHOP_SIDE_SAMPLE_FRACTION,
-                    lateralRadius * WALLHOP_SIDE_SAMPLE_FRACTION,
-                }
+            if not preferred or direction:Dot(preferred) >= -0.05 then
+                local blockcastFound = false
 
-                for _, sideOffset in ipairs(sideOffsets) do
-                    local edgeDistance = getWallhopEdgeDistance(
+                if wallhopBlockcastSupported then
+                    for _, heightOffset in ipairs(WALLHOP_BLOCKCAST_HEIGHT_OFFSETS) do
+                        local castCFrame = root.CFrame + Vector3.new(0, heightOffset, 0)
+                        local castOk, result = pcall(function()
+                            return workspace:Blockcast(
+                                castCFrame,
+                                blockSize,
+                                direction * WALLHOP_BLOCKCAST_DISTANCE,
+                                params
+                            )
+                        end)
+
+                        if not castOk then
+                            wallhopBlockcastSupported = false
+                            break
+                        end
+
+                        if result then
+                            local wallDirection, score = getWallhopHitData(
+                                result,
+                                direction,
+                                result.Distance,
+                                0,
+                                WALLHOP_BLOCKCAST_DISTANCE
+                            )
+
+                            if wallDirection then
+                                blockcastFound = true
+                                if score < bestScore then
+                                    bestScore = score
+                                    bestDirection = wallDirection
+                                end
+                            end
+                        end
+                    end
+                end
+
+                -- Ray fallback catches narrow wall sections, collision seams,
+                -- and surfaces that overlap the initial blockcast volume.
+                if not blockcastFound and (not wallhopBlockcastSupported or angleIndex % 2 == 1) then
+                    local edgeDistance = getWallhopFootprintExit(
                         direction,
-                        tangent,
-                        sideOffset,
                         rootRight,
                         rootLook,
                         halfWidth,
@@ -5995,18 +6056,30 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
                     )
 
                     if edgeDistance then
-                        for _, heightFraction in ipairs(WALLHOP_RAY_HEIGHT_FRACTIONS) do
-                            local origin = root.Position
-                                + direction * (edgeDistance - WALLHOP_EDGE_INSET)
-                                + tangent * sideOffset
-                                + Vector3.new(0, halfHeight * heightFraction, 0)
+                        local originBase = root.Position
+                            + direction * math.max(edgeDistance - WALLHOP_RAY_INSET, 0)
 
-                            local result, contactGap = castWallhopContactRay(origin, direction, params)
-                            if result and contactGap < bestGap then
-                                local intoWall = Vector3.new(-result.Normal.X, 0, -result.Normal.Z)
-                                if intoWall.Magnitude > 0.001 then
-                                    bestGap = contactGap
-                                    bestDirection = intoWall.Unit
+                        for _, heightOffset in ipairs(rayHeightOffsets) do
+                            local origin = originBase + Vector3.new(0, heightOffset, 0)
+                            local result = workspace:Raycast(
+                                origin,
+                                direction * WALLHOP_RAY_DISTANCE,
+                                params
+                            )
+
+                            if result then
+                                local contactGap = result.Distance - WALLHOP_RAY_INSET
+                                local wallDirection, score = getWallhopHitData(
+                                    result,
+                                    direction,
+                                    contactGap,
+                                    WALLHOP_RAY_MIN_GAP,
+                                    WALLHOP_RAY_MAX_GAP
+                                )
+
+                                if wallDirection and score < bestScore then
+                                    bestScore = score
+                                    bestDirection = wallDirection
                                 end
                             end
                         end
@@ -6158,7 +6231,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     local wallhopAnchorY = nil
     local wallhopLastHop = 0
     local wallhopLastScan = 0
-    local WALLHOP_SCAN_INTERVAL = 0.04
+    local WALLHOP_SCAN_INTERVAL = 0.035
 
     rs.Heartbeat:Connect(function()
         if not wallhopEnabled or wallhopShiftlockBusy then
