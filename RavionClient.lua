@@ -431,12 +431,12 @@ Converted["_UIListLayout"].Padding = UDim.new(0, 5)
 Converted["_UIListLayout"].SortOrder = Enum.SortOrder.LayoutOrder
 Converted["_UIListLayout"].Parent = Converted["_ScrollingFrame"]
 
-Converted["_Sample"].Font = Enum.Font.Unknown
+Converted["_Sample"].Font = Enum.Font.Gotham
 Converted["_Sample"].Text = "This can fit a lot of text, probably."
 Converted["_Sample"].TextColor3 = Color3.fromRGB(255, 255, 255)
-Converted["_Sample"].TextScaled = true
+Converted["_Sample"].TextScaled = false
 Converted["_Sample"].TextSize = 14
-Converted["_Sample"].TextWrapped = true
+Converted["_Sample"].TextWrapped = false
 Converted["_Sample"].BackgroundColor3 = Color3.fromRGB(8, 3, 5)
 Converted["_Sample"].BorderColor3 = Color3.fromRGB(0, 0, 0)
 Converted["_Sample"].BorderSizePixel = 0
@@ -534,7 +534,7 @@ Converted["_Range"].Visible = false
 Converted["_Range"].Name = "Range"
 Converted["_Range"].Parent = Converted["_YARHM"]
 
-Converted["_TextLabel1"].Font = Enum.Font.Unknown
+Converted["_TextLabel1"].Font = Enum.Font.Gotham
 Converted["_TextLabel1"].Text = "something something idk lol"
 Converted["_TextLabel1"].TextColor3 = Color3.fromRGB(255, 255, 255)
 Converted["_TextLabel1"].TextScaled = true
@@ -593,7 +593,7 @@ Converted["_UICorner8"].TopLeftRadius = UDim.new(1, 0)
 Converted["_UICorner8"].TopRightRadius = UDim.new(1, 0)
 Converted["_UICorner8"].Parent = Converted["_Track"]
 
-Converted["_Ball"].Font = Enum.Font.SourceSans
+Converted["_Ball"].Font = Enum.Font.Gotham
 Converted["_Ball"].Text = ""
 Converted["_Ball"].TextColor3 = Color3.fromRGB(0, 0, 0)
 Converted["_Ball"].TextSize = 14
@@ -678,7 +678,7 @@ Converted["_themedColor3"].Value = "primaryColor"
 Converted["_themedColor3"].Name = "themedColor"
 Converted["_themedColor3"].Parent = Converted["_Range"]
 
-Converted["_FloatingButton"].Font = Enum.Font.Unknown
+Converted["_FloatingButton"].Font = Enum.Font.Gotham
 Converted["_FloatingButton"].Text = "Shoot into murderer"
 Converted["_FloatingButton"].TextColor3 = Color3.fromRGB(255, 255, 255)
 Converted["_FloatingButton"].TextScaled = true
@@ -756,7 +756,7 @@ Converted["_Dropdown"].Visible = false
 Converted["_Dropdown"].Name = "Dropdown"
 Converted["_Dropdown"].Parent = Converted["_YARHM"]
 
-Converted["_TextLabel2"].Font = Enum.Font.Unknown
+Converted["_TextLabel2"].Font = Enum.Font.Gotham
 Converted["_TextLabel2"].Text = "Loop walkspeed and FOV"
 Converted["_TextLabel2"].TextColor3 = Color3.fromRGB(255, 255, 255)
 Converted["_TextLabel2"].TextScaled = true
@@ -1079,7 +1079,7 @@ Converted["_ImageLabel"].Visible = false
 Converted["_ImageLabel"].ZIndex = 3
 Converted["_ImageLabel"].Parent = Converted["_CanvasGroup"]
 
-Converted["_Opener"].Font = Enum.Font.SourceSans
+Converted["_Opener"].Font = Enum.Font.Gotham
 Converted["_Opener"].Text = ""
 Converted["_Opener"].TextColor3 = Color3.fromRGB(0, 0, 0)
 Converted["_Opener"].TextSize = 14
@@ -1392,7 +1392,7 @@ Converted["_PH"].ZIndex = 0
 Converted["_PH"].Name = "PH"
 Converted["_PH"].Parent = Converted["_Rotator"]
 
-Converted["_Tap"].Font = Enum.Font.SourceSans
+Converted["_Tap"].Font = Enum.Font.Gotham
 Converted["_Tap"].Text = ""
 Converted["_Tap"].TextColor3 = Color3.fromRGB(0, 0, 0)
 Converted["_Tap"].TextSize = 14
@@ -1473,7 +1473,7 @@ Converted["_UIGradient7"].Transparency = NumberSequence.new({
 })
 Converted["_UIGradient7"].Parent = Converted["_Metadata"]
 
-Converted["_TextLabel10"].Font = Enum.Font.Unknown
+Converted["_TextLabel10"].Font = Enum.Font.Gotham
 Converted["_TextLabel10"].RichText = true
 Converted["_TextLabel10"].TextColor3 = Color3.fromRGB(255, 255, 255)
 Converted["_TextLabel10"].TextScaled = true
@@ -1493,7 +1493,7 @@ Converted["_UIPadding18"].PaddingRight = UDim.new(0, 8)
 Converted["_UIPadding18"].PaddingTop = UDim.new(0, 8)
 Converted["_UIPadding18"].Parent = Converted["_Metadata"]
 
-Converted["_CTA"].Font = Enum.Font.Unknown
+Converted["_CTA"].Font = Enum.Font.Gotham
 Converted["_CTA"].TextColor3 = Color3.fromRGB(0, 0, 0)
 Converted["_CTA"].TextScaled = true
 Converted["_CTA"].TextSize = 14
@@ -1538,7 +1538,7 @@ Converted["_Toggle"].Visible = false
 Converted["_Toggle"].Name = "Toggle"
 Converted["_Toggle"].Parent = Converted["_YARHM"]
 
-Converted["_TextLabel11"].Font = Enum.Font.Unknown
+Converted["_TextLabel11"].Font = Enum.Font.Gotham
 Converted["_TextLabel11"].Text = "Loop walkspeed and FOV"
 Converted["_TextLabel11"].TextColor3 = Color3.fromRGB(255, 255, 255)
 Converted["_TextLabel11"].TextScaled = true
@@ -1581,7 +1581,7 @@ Converted["_UICorner28"].TopLeftRadius = UDim.new(1, 0)
 Converted["_UICorner28"].TopRightRadius = UDim.new(1, 0)
 Converted["_UICorner28"].Parent = Converted["_Frame5"]
 
-Converted["_Toggler"].Font = Enum.Font.SourceSans
+Converted["_Toggler"].Font = Enum.Font.Gotham
 Converted["_Toggler"].Text = ""
 Converted["_Toggler"].TextColor3 = Color3.fromRGB(0, 0, 0)
 Converted["_Toggler"].TextSize = 14
@@ -1765,7 +1765,7 @@ Converted["_UIGradient10"].Color = ColorSequence.new({
 Converted["_UIGradient10"].Rotation = -107
 Converted["_UIGradient10"].Parent = Converted["_UIStroke10"]
 
-Converted["_DialogTitle"].Font = Enum.Font.Unknown
+Converted["_DialogTitle"].Font = Enum.Font.Gotham
 Converted["_DialogTitle"].TextColor3 = Color3.fromRGB(255, 255, 255)
 Converted["_DialogTitle"].TextScaled = true
 Converted["_DialogTitle"].TextSize = 14
@@ -1783,7 +1783,7 @@ Converted["_UIListLayout6"].Padding = UDim.new(0, 3)
 Converted["_UIListLayout6"].SortOrder = Enum.SortOrder.LayoutOrder
 Converted["_UIListLayout6"].Parent = Converted["_Dialog"]
 
-Converted["_DialogDesc"].Font = Enum.Font.Unknown
+Converted["_DialogDesc"].Font = Enum.Font.Gotham
 Converted["_DialogDesc"].TextColor3 = Color3.fromRGB(255, 255, 255)
 Converted["_DialogDesc"].TextScaled = true
 Converted["_DialogDesc"].TextSize = 14
@@ -2898,7 +2898,7 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
         end
 
         FUNCTIONSmodule.theme = {
-            font = Enum.Font.Montserrat,
+            font = Enum.Font.Gotham,
             textColor = Color3.fromRGB(255, 255, 255),
             accentColor = Color3.fromRGB(132, 0, 18),
             primaryColor = Color3.fromRGB(8, 3, 5),
@@ -3317,7 +3317,7 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
                 themedColor.Value = "primaryColor"
                 newFloatingButton.Visible = true
 
-                newFloatingButton.Font = Enum.Font.Montserrat
+                newFloatingButton.Font = Enum.Font.Gotham
 
                 local buttonScale = newFloatingButton:FindFirstChildWhichIsA("UIScale")
                 if not buttonScale then
@@ -3778,7 +3778,7 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
 
                     clonetoggle.TextLabel.Text = item["Args"][1]
                     clonetoggle.TextLabel.TextColor3 = FUNCTIONSmodule.getTheme().textColor
-                    clonetoggle.TextLabel.Font = Enum.Font.Montserrat
+                    clonetoggle.TextLabel.Font = Enum.Font.Gotham
 
                     local clonetoggletoggler = clonetoggle.Frame.Frame.Toggler
 
@@ -3847,20 +3847,23 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
                     clonedropdown.Visible = true
 
                     clonedropdown.TextLabel.Text = item["Args"][1]
+                    clonedropdown.TextLabel.Font = Enum.Font.Gotham
+                    clonedropdown.Frame.Font = Enum.Font.Gotham
                     clonedropdown.Frame.Text = item["Args"][4] or "Select"
+
+                    local dropdownOpen = false
                     clonedropdown.Frame.MouseButton1Click:Connect(function()
-                        for _, v in ipairs(dropdownFrame.ScrollingFrame:GetChildren()) do
-                            if v:IsA("TextButton") and v.Name ~= "Sample" then
-                                v:Destroy()
+                        if dropdownOpen then
+                            dropdownFrame.Visible = false
+                            dropdownOpen = false
+                            return
+                        end
+
+                        for _, child in ipairs(dropdownFrame.ScrollingFrame:GetChildren()) do
+                            if child:IsA("TextButton") and child.Name ~= "Sample" then
+                                child:Destroy()
                             end
                         end
-                        local mouse = game.Players.LocalPlayer:GetMouse()
-                        dropdownFrame.Position = UDim2.fromOffset(mouse.X, mouse.Y - 55)
-                        dropdownFrame.Size = UDim2.new(0, 108 / 2, 0, 0)
-                        dropdownFrame.Visible = true
-                        ts:Create(dropdownFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                            Size = UDim2.fromOffset(108, 239),
-                        }):Play()
 
                         local items
                         if typeof(item["Args"][2]) == "function" then
@@ -3868,30 +3871,108 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
                         else
                             items = item["Args"][2]
                         end
+                        items = type(items) == "table" and items or {}
 
-                        for _, v in ipairs(items) do
-                            local clonedropdownbutton = dropdownFrame.ScrollingFrame.Sample:Clone()
-                            clonedropdownbutton.Parent = dropdownFrame.ScrollingFrame
-                            clonedropdownbutton.Name = v
-                            clonedropdownbutton.Visible = true
-                            clonedropdownbutton.Text = v
-                            clonedropdownbutton.MouseButton1Click:Connect(function()
-                                --dropdownFrame.Visible = false
-                                clonedropdown.Frame.Text = v
-                                item["Args"][3](clonedropdown.Frame, v)
-                                local after = ts:Create(
+                        local menuRoot = getgenv().YARHM and getgenv().YARHM:FindFirstChild("Menu")
+                        local guiRoot = menuRoot
+                        local trigger = clonedropdown.Frame
+                        if not guiRoot or not trigger.Parent then
+                            return
+                        end
+
+                        -- Keep the popup inside the menu and position it from the actual control,
+                        -- rather than using the screen mouse coordinates.
+                        dropdownFrame.Parent = guiRoot
+                        dropdownFrame.AnchorPoint = Vector2.new(0, 0)
+
+                        local menuPosition = guiRoot.AbsolutePosition
+                        local menuSize = guiRoot.AbsoluteSize
+                        local triggerPosition = trigger.AbsolutePosition
+                        local triggerSize = trigger.AbsoluteSize
+                        local popupWidth = math.min(
+                            math.max(triggerSize.X, 180),
+                            math.max(menuSize.X - 20, 120)
+                        )
+                        local itemCount = #items
+                        local popupHeight = math.min(
+                            239,
+                            math.max(45, itemCount * 35 + math.max(itemCount - 1, 0) * 5 + 14)
+                        )
+
+                        local x = triggerPosition.X - menuPosition.X
+                        local yBelow = triggerPosition.Y + triggerSize.Y + 4 - menuPosition.Y
+                        local yAbove = triggerPosition.Y - menuPosition.Y - popupHeight - 4
+                        local horizontalLimit = math.max(8, menuSize.X - popupWidth - 8)
+                        local verticalLimit = math.max(8, menuSize.Y - popupHeight - 8)
+                        x = math.clamp(x, 8, horizontalLimit)
+
+                        local y
+                        if yBelow + popupHeight <= menuSize.Y - 8 then
+                            y = yBelow
+                        elseif yAbove >= 8 then
+                            y = yAbove
+                        else
+                            y = math.clamp(yBelow, 8, verticalLimit)
+                        end
+
+                        dropdownFrame.Position = UDim2.fromOffset(x, y)
+                        dropdownFrame.Size = UDim2.fromOffset(popupWidth, 0)
+                        dropdownFrame.Visible = true
+                        dropdownOpen = true
+
+                        -- Raise the popup and its contents above the menu controls.
+                        dropdownFrame.ZIndex = 50
+                        for _, descendant in ipairs(dropdownFrame:GetDescendants()) do
+                            if descendant:IsA("GuiObject") then
+                                descendant.ZIndex = 51
+                            end
+                        end
+
+                        for index, option in ipairs(items) do
+                            local optionText = tostring(option)
+                            local optionButton = dropdownFrame.ScrollingFrame.Sample:Clone()
+                            optionButton.Parent = dropdownFrame.ScrollingFrame
+                            optionButton.Name = optionText
+                            optionButton.LayoutOrder = index
+                            optionButton.Visible = true
+                            optionButton.Text = optionText
+                            optionButton.Font = Enum.Font.Gotham
+                            optionButton.TextScaled = false
+                            optionButton.TextSize = 14
+                            optionButton.TextWrapped = false
+                            optionButton.Size = UDim2.new(1, 0, 0, 35)
+                            optionButton.ZIndex = 51
+
+                            optionButton.MouseButton1Click:Connect(function()
+                                clonedropdown.Frame.Text = optionText
+                                if type(item["Args"][3]) == "function" then
+                                    item["Args"][3](clonedropdown.Frame, option)
+                                end
+
+                                dropdownOpen = false
+                                local closeTween = ts:Create(
                                     dropdownFrame,
-                                    TweenInfo.new(0.1, Enum.EasingStyle.Circular, Enum.EasingDirection.Out),
-                                    {
-                                        Size = UDim2.fromOffset(108 / 2, 0),
-                                    }
+                                    TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                                    { Size = UDim2.fromOffset(popupWidth, 0) }
                                 )
-                                after:Play()
-                                after.Completed:Once(function()
+                                closeTween:Play()
+                                closeTween.Completed:Once(function()
                                     dropdownFrame.Visible = false
                                 end)
                             end)
                         end
+
+                        if itemCount == 0 then
+                            dropdownOpen = false
+                            dropdownFrame.Visible = false
+                            return
+                        end
+
+                        ts:Create(
+                            dropdownFrame,
+                            TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+                            { Size = UDim2.fromOffset(popupWidth, popupHeight) }
+                        ):Play()
                     end)
                 elseif item["Type"] == "Range" then
                     local clonerange = getgenv().YARHM.Range:Clone()
@@ -3900,7 +3981,7 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
 
                     clonerange.TextLabel.Text = item["Args"][1]
                     clonerange.TextLabel.TextColor3 = FUNCTIONSmodule.getTheme().textColor
-                    clonerange.TextLabel.Font = Enum.Font.Montserrat
+                    clonerange.TextLabel.Font = Enum.Font.Gotham
 
                     clonerange.Frame.Track.Ball.BackgroundColor3 = FUNCTIONSmodule.getTheme().accentColor
                     clonerange.Frame.Track.BackgroundColor3 = FUNCTIONSmodule.getTheme().secondaryColor
@@ -4650,7 +4731,7 @@ do -- Routine Module: StarterGui.YARHM.ESPIndicator
             ArrowSize = UDim2.new(0, 30, 0, 30),
             ArrowImage = "rbxassetid://97136202386756",
             ArrowShowDistanceText = true,
-            ArrowDistanceFont = Enum.Font.Montserrat,
+            ArrowDistanceFont = Enum.Font.Gotham,
             ArrowDistanceTextSize = 18,
             ShowLabel = false,
             LabelText = "Target",
@@ -4831,7 +4912,7 @@ do -- Routine Module: StarterGui.YARHM.ESPIndicator
                 _.AnchorPoint = Vector2.new(0.5, 0.5)
                 _.Position = UDim2.new(0.5, 0, 0.5, 0)
                 _.BackgroundTransparency = 1
-                _.Font = Enum.Font.SourceSansBold
+                _.Font = Enum.Font.GothamBold
                 _.TextScaled = true
                 _.TextWrapped = true
                 _.TextSize = 14
@@ -5391,7 +5472,7 @@ do -- Routine Module: StarterGui.YARHM.Theme
         local YARHMRoot = getgenv().YARHM
         local api = {
             colors = {
-                font = Enum.Font.Montserrat,
+                font = Enum.Font.Gotham,
                 textColor = Color3.fromRGB(255, 255, 255),
                 accentColor = Color3.fromRGB(132, 0, 18),
                 primaryColor = Color3.fromRGB(8, 3, 5),
@@ -11078,7 +11159,7 @@ local function XEEC_routine() -- Routine: StarterGui.YARHM.Murder Mystery 2
                     timertext.Position = UDim2.fromScale(0.5, 0.15)
                     timertext.Size = UDim2.fromOffset(200, 35)
 
-                    timertext.Font = Enum.Font.Montserrat
+                    timertext.Font = Enum.Font.Gotham
 
                     timertask = task.spawn(function()
                         while task.wait(0.5) do
