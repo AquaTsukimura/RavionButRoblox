@@ -3847,6 +3847,7 @@ do -- Routine Module: StarterGui.YARHM.FUNCTIONS
                     clonedropdown.Visible = true
 
                     clonedropdown.TextLabel.Text = item["Args"][1]
+                    clonedropdown.Frame.Text = item["Args"][4] or "Select"
                     clonedropdown.Frame.MouseButton1Click:Connect(function()
                         for _, v in ipairs(dropdownFrame.ScrollingFrame:GetChildren()) do
                             if v:IsA("TextButton") and v.Name ~= "Sample" then
@@ -5747,6 +5748,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     local WALLHOP_MODE_CAMERA = "Camera"
     local WALLHOP_MODE_SHIFTLOCK = "Shiftlock"
     local WALLHOP_MODE_SHIFTLOCK_RISABLE = "ShiftlockRisable"
+    local WALLHOP_MODE_SHIFTLOCK_V2 = "ShiftlockV2"
     local WALLHOP_MODE_CLICK = "Click"
     local wallhopMode = WALLHOP_MODE_CAMERA
     local wallhopShiftlockBusy = false
@@ -5756,6 +5758,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         return mode == WALLHOP_MODE_CAMERA
             or mode == WALLHOP_MODE_SHIFTLOCK
             or mode == WALLHOP_MODE_SHIFTLOCK_RISABLE
+            or mode == WALLHOP_MODE_SHIFTLOCK_V2
             or mode == WALLHOP_MODE_CLICK
     end
 
@@ -6145,7 +6148,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         return true
     end
 
-    local function performShiftlockSnap(root, hum, wallDirection)
+    local function performShiftlockSnap(root, hum, wallDirection, useV2)
         wallhopShiftlockBusy = true
 
         local previousAutoRotate = hum.AutoRotate
@@ -6158,16 +6161,17 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             local targetYaw = wallYaw
 
             if startingCameraYaw then
-                targetYaw = startingCameraYaw + math.clamp(
-                    shortestAngle(startingCameraYaw, wallYaw),
-                    -WALLHOP_MAX_TURN,
-                    WALLHOP_MAX_TURN
-                )
+                local cameraDelta = shortestAngle(startingCameraYaw, wallYaw)
+                if not useV2 then
+                    cameraDelta = math.clamp(cameraDelta, -WALLHOP_MAX_TURN, WALLHOP_MAX_TURN)
+                end
+                targetYaw = startingCameraYaw + cameraDelta
             end
 
             hum:ChangeState(Enum.HumanoidStateType.Jumping)
 
-            -- Two Heartbeat steps make the snap visible across frames without tweening.
+            -- V1 keeps the bounded turn; V2 aligns fully to the detected wall.
+            -- Both use a short frame-based snap, not a TweenService animation.
             local alive = rotateRootAcrossFrames(root, hum, targetYaw, WALLHOP_SNAP_IN_FRAMES)
             if alive then
                 for _ = 1, WALLHOP_SNAP_HOLD_FRAMES do
@@ -6240,6 +6244,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
 
         if wallhopMode ~= WALLHOP_MODE_SHIFTLOCK
             and wallhopMode ~= WALLHOP_MODE_SHIFTLOCK_RISABLE
+            and wallhopMode ~= WALLHOP_MODE_SHIFTLOCK_V2
         then
             wallhopAnchorY = nil
             return
@@ -6280,7 +6285,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             return
         end
 
-        if wallhopMode == WALLHOP_MODE_SHIFTLOCK then
+        if wallhopMode == WALLHOP_MODE_SHIFTLOCK or wallhopMode == WALLHOP_MODE_SHIFTLOCK_V2 then
             if wallhopAnchorY and now - wallhopLastHop > 1 then
                 wallhopAnchorY = nil
             end
@@ -6299,7 +6304,13 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         wallhopLastHop = now
         wallhopCooldown = now + 0.45
         wallhopFlash()
-        task.spawn(performShiftlockSnap, root, hum, wallDirection)
+        task.spawn(
+            performShiftlockSnap,
+            root,
+            hum,
+            wallDirection,
+            wallhopMode == WALLHOP_MODE_SHIFTLOCK_V2
+        )
     end)
 
     local fu = require(script.Parent.FUNCTIONS)
@@ -6322,30 +6333,25 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     })
 
     table.insert(module, {
-        Type = "ButtonGrid",
+        Type = "Dropdown",
         Args = {
-            2,
-            {
-                Camera_Mode = function()
-                    setWallhopMode(WALLHOP_MODE_CAMERA)
-                    fu.notification("Wallhop mode: Camera")
-                end,
-
-                Shiftlock_Mode = function()
-                    setWallhopMode(WALLHOP_MODE_SHIFTLOCK)
-                    fu.notification("Wallhop mode: Shiftlock")
-                end,
-
-                ShiftlockRisable_Mode = function()
-                    setWallhopMode(WALLHOP_MODE_SHIFTLOCK_RISABLE)
-                    fu.notification("Wallhop mode: ShiftlockRisable")
-                end,
-
-                Click_Mode = function()
-                    setWallhopMode(WALLHOP_MODE_CLICK)
-                    fu.notification("Wallhop mode: Click")
-                end,
-            },
+            "Wallhop Mode",
+            { "Camera", "Shiftlock", "Shiftlock Risable", "Shiftlock V2", "Click" },
+            function(_, selected)
+                local modeByLabel = {
+                    Camera = WALLHOP_MODE_CAMERA,
+                    Shiftlock = WALLHOP_MODE_SHIFTLOCK,
+                    ["Shiftlock Risable"] = WALLHOP_MODE_SHIFTLOCK_RISABLE,
+                    ["Shiftlock V2"] = WALLHOP_MODE_SHIFTLOCK_V2,
+                    Click = WALLHOP_MODE_CLICK,
+                }
+                local selectedMode = modeByLabel[selected]
+                if selectedMode then
+                    setWallhopMode(selectedMode)
+                    fu.notification("Wallhop mode: " .. selected)
+                end
+            end,
+            "Camera",
         },
     })
 
@@ -6382,13 +6388,71 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     local BOMB_JUMP_COOLDOWN = 1.5
     local BOMB_JUMP_DELAY = 0.15
     local BOMB_JUMP_CODE = 50
-    local bombJumpLastActivation = 0
     local BOMB_TOOL_NAMES = {"GoldBomb", "FakeBomb"}
+    local BOMB_TOOL_NAME_SET = {
+        GoldBomb = true,
+        FakeBomb = true,
+    }
     local AUTO_BOMB_JUMP_COOLDOWN = 1.5
+    local bombJumpLastActivation = 0
     local autoBombJumpEnabled = false
     local autoBombJumpLastActivation = 0
+    local bombJumpManualInProgress = false
+    local bombJumpBusy = false
+    local bombJumpToolConnections = setmetatable({}, { __mode = "k" })
+    local bombJumpWatchedContainers = setmetatable({}, { __mode = "k" })
+    local bombJumpWatchedBackpacks = setmetatable({}, { __mode = "k" })
     local autoBombJumpLoggedBombs = setmetatable({}, { __mode = "k" })
     local antifail = false
+
+    local function setBombJumpPulse(duration)
+        local globals = getgenv()
+        local pulseUntil = os.clock() + duration
+        globals.__pulseBombJumpUntil = math.max(
+            tonumber(globals.__pulseBombJumpUntil) or 0,
+            pulseUntil
+        )
+    end
+
+    local function getBombBackpack()
+        return bombJumpPlayer:FindFirstChildOfClass("Backpack")
+            or bombJumpPlayer:FindFirstChild("Backpack")
+    end
+
+    local function findBomb(character)
+        character = character or bombJumpPlayer.Character
+
+        if character then
+            for _, bombName in ipairs(BOMB_TOOL_NAMES) do
+                local equipped = character:FindFirstChild(bombName)
+                if equipped and equipped:IsA("Tool") then
+                    return equipped
+                end
+            end
+        end
+
+        local backpack = getBombBackpack()
+        if not backpack then
+            return nil
+        end
+
+        local toys = backpack:FindFirstChild("Toys")
+        for _, bombName in ipairs(BOMB_TOOL_NAMES) do
+            local tool = toys and toys:FindFirstChild(bombName)
+            if tool and tool:IsA("Tool") then
+                return tool
+            end
+        end
+
+        for _, bombName in ipairs(BOMB_TOOL_NAMES) do
+            local tool = backpack:FindFirstChild(bombName)
+            if tool and tool:IsA("Tool") then
+                return tool
+            end
+        end
+
+        return nil
+    end
 
     local function ReplicateBomb(bombName)
         local remotes = bombJumpReplicatedStorage:FindFirstChild("Remotes")
@@ -6402,100 +6466,262 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         end
     end
 
-    local function BombJump()
-        if os.clock() - bombJumpLastActivation < BOMB_JUMP_COOLDOWN then
-            return
+    local function findOrReplicateBomb(character)
+        local bomb = findBomb(character)
+        if bomb then
+            return bomb
         end
 
-        local character = bombJumpPlayer.Character
-        if not character then
-            return
+        for _, bombName in ipairs(BOMB_TOOL_NAMES) do
+            ReplicateBomb(bombName)
+            task.wait(0.1)
+            bomb = findBomb(character)
+            if bomb then
+                return bomb
+            end
+        end
+
+        return nil
+    end
+
+    local function equipBomb(bomb, character, humanoid)
+        if not bomb or not bomb:IsA("Tool") or not character or not humanoid then
+            return nil
+        end
+
+        if bomb.Parent ~= character then
+            local parented = pcall(function()
+                bomb.Parent = character
+            end)
+            if not parented then
+                pcall(function()
+                    humanoid:EquipTool(bomb)
+                end)
+            end
+            task.wait(0.08)
+        end
+
+        bomb = character:FindFirstChild(bomb.Name) or bomb
+        if bomb.Parent ~= character then
+            return nil
+        end
+
+        pcall(function()
+            local handle = bomb:FindFirstChild("Handle")
+            local hand = character:FindFirstChild("RightHand")
+                or character:FindFirstChild("Right Arm")
+
+            if not handle or not handle:IsA("BasePart")
+                or not hand or hand:FindFirstChild("RightGrip")
+            then
+                return
+            end
+
+            handle.Anchored = false
+            local weld = Instance.new("Weld")
+            weld.Name = "RightGrip"
+            weld.Part0 = hand
+            weld.Part1 = handle
+            weld.C0 = hand.Name == "RightHand"
+                and CFrame.new(0, -0.1, 0)
+                or CFrame.new(0, -1, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+            weld.C1 = bomb.Grip
+            weld.Parent = hand
+        end)
+
+        return bomb.Parent == character and bomb or nil
+    end
+
+    local function jumpBombCharacter(character)
+        character = character or bombJumpPlayer.Character
+        if not character or bombJumpPlayer.Character ~= character then
+            return false
         end
 
         local humanoid = character:FindFirstChildOfClass("Humanoid")
         local root = character:FindFirstChild("HumanoidRootPart")
         if not humanoid or not root or humanoid.Health <= 0 then
-            return
+            return false
         end
 
-        local backpack = bombJumpPlayer:FindFirstChildOfClass("Backpack")
-        local bomb = nil
-
-        for _, bombName in ipairs(BOMB_TOOL_NAMES) do
-            bomb = character:FindFirstChild(bombName)
-            if bomb then
-                break
-            end
+        local gravity = workspace.Gravity or 196.2
+        local jumpPower
+        if humanoid.UseJumpPower == false then
+            jumpPower = math.sqrt(
+                2 * gravity * math.max(humanoid.JumpHeight or 7.2, 1)
+            )
+        else
+            jumpPower = math.max(humanoid.JumpPower or 50, 50)
         end
 
-        if not bomb and backpack then
-            for _, bombName in ipairs(BOMB_TOOL_NAMES) do
-                local tool = backpack:FindFirstChild(bombName)
-                if tool and tool:IsA("Tool") then
-                    humanoid:EquipTool(tool)
-                    bomb = tool
-                    break
-                end
-            end
-        end
+        setBombJumpPulse(1.5)
+        local velocity = root.AssemblyLinearVelocity
+        root.AssemblyLinearVelocity = Vector3.new(
+            velocity.X,
+            jumpPower,
+            velocity.Z
+        )
 
-        if not bomb and backpack then
-            for _, bombName in ipairs(BOMB_TOOL_NAMES) do
-                ReplicateBomb(bombName)
-
-                local tool = backpack:FindFirstChild(bombName)
-                    or backpack:WaitForChild(bombName, 0.5)
-
-                if tool and tool:IsA("Tool") then
-                    humanoid:EquipTool(tool)
-                    bomb = tool
-                    break
-                end
-            end
-        end
-
-        if not bomb then
-            return
-        end
-
-        local remote = bomb:FindFirstChild("Remote")
-            or bomb:WaitForChild("Remote", 0.5)
-
-        if not remote or not remote:IsA("RemoteEvent") then
-            return
-        end
-
-        local activationOk, activationError = pcall(function()
-            if not bomb:IsA("Tool") then
-                error("Selected bomb is not a Tool")
-            end
-
-            bomb:Activate()
+        pcall(function()
+            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
         end)
 
-        if not activationOk then
-            warn("[Ravion] Bomb Jump activation failed: " .. tostring(activationError))
+        return true
+    end
+
+    local function queueAutomaticBombJump(character)
+        if not autoBombJumpEnabled or bombJumpManualInProgress then
             return
         end
 
+        local now = os.clock()
+        if now - autoBombJumpLastActivation < AUTO_BOMB_JUMP_COOLDOWN then
+            return
+        end
+
+        autoBombJumpLastActivation = now
+        character = character or bombJumpPlayer.Character
+
+        task.delay(BOMB_JUMP_DELAY, function()
+            if autoBombJumpEnabled and bombJumpPlayer.Character == character then
+                jumpBombCharacter(character)
+            end
+        end)
+    end
+
+    local function watchBombTool(tool)
+        if not tool or not tool:IsA("Tool") or not BOMB_TOOL_NAME_SET[tool.Name] then
+            return
+        end
+
+        if bombJumpToolConnections[tool] then
+            return
+        end
+
+        bombJumpToolConnections[tool] = tool.Activated:Connect(function()
+            if autoBombJumpEnabled and not bombJumpManualInProgress then
+                queueAutomaticBombJump(bombJumpPlayer.Character)
+            end
+        end)
+    end
+
+    local function watchBombContainer(container)
+        if not container or bombJumpWatchedContainers[container] then
+            return
+        end
+
+        bombJumpWatchedContainers[container] = true
+        for _, child in ipairs(container:GetChildren()) do
+            watchBombTool(child)
+        end
+
+        container.ChildAdded:Connect(function(child)
+            watchBombTool(child)
+        end)
+    end
+
+    local function watchBombBackpack(backpack)
+        if not backpack then
+            return
+        end
+
+        watchBombContainer(backpack)
+        local toys = backpack:FindFirstChild("Toys")
+        if toys then
+            watchBombContainer(toys)
+        end
+
+        if not bombJumpWatchedBackpacks[backpack] then
+            bombJumpWatchedBackpacks[backpack] = true
+            backpack.ChildAdded:Connect(function(child)
+                watchBombTool(child)
+                if child.Name == "Toys" then
+                    watchBombContainer(child)
+                end
+            end)
+        end
+    end
+
+    local function watchBombCharacter(character)
+        if not character then
+            return
+        end
+
+        watchBombContainer(character)
+        watchBombBackpack(getBombBackpack())
+    end
+
+    if bombJumpPlayer.Character then
+        watchBombCharacter(bombJumpPlayer.Character)
+    end
+
+    bombJumpPlayer.CharacterAdded:Connect(function(character)
+        task.wait(0.3)
+        watchBombCharacter(character)
+    end)
+
+    bombJumpPlayer.ChildAdded:Connect(function(child)
+        if child:IsA("Backpack") or child.Name == "Backpack" then
+            watchBombBackpack(child)
+        end
+    end)
+
+    local function BombJump()
+        if bombJumpBusy or os.clock() - bombJumpLastActivation < BOMB_JUMP_COOLDOWN then
+            return
+        end
+
+        bombJumpBusy = true
         bombJumpLastActivation = os.clock()
 
-        task.wait(BOMB_JUMP_DELAY)
+        task.spawn(function()
+            local runOk, runError = pcall(function()
+                local character = bombJumpPlayer.Character
+                local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                local root = character and character:FindFirstChild("HumanoidRootPart")
+                if not character or not humanoid or not root or humanoid.Health <= 0 then
+                    return
+                end
 
-        if bombJumpPlayer.Character == character and humanoid.Health > 0 then
-            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                local bomb = findOrReplicateBomb(character)
+                if not bomb then
+                    return
+                end
 
-            if bomb:IsA("Tool") and bomb.Parent then
-                pcall(function()
-                    humanoid:EquipTool(bomb)
-                    task.wait(0.05)
+                bomb = equipBomb(bomb, character, humanoid)
+                if not bomb then
+                    return
+                end
 
-                    if bombJumpPlayer.Character == character and humanoid.Health > 0 then
-                        humanoid:UnequipTools()
-                    end
+                task.wait(0.1)
+                jumpBombCharacter(character)
+                task.wait(0.12)
+
+                bombJumpManualInProgress = true
+                setBombJumpPulse(2)
+                local activated, activationError = pcall(function()
+                    bomb:Activate()
                 end)
+
+                task.wait(0.22)
+                bombJumpManualInProgress = false
+
+                if not activated then
+                    warn("[Ravion] Bomb Jump activation failed: " .. tostring(activationError))
+                end
+
+                if bombJumpPlayer.Character == character and humanoid.Health > 0 then
+                    jumpBombCharacter(character)
+                end
+            end)
+
+            bombJumpManualInProgress = false
+            bombJumpBusy = false
+
+            if not runOk then
+                warn("[Ravion] Bomb Jump failed: " .. tostring(runError))
             end
-        end
+        end)
     end
 
     local bombJumpItem = {
@@ -6524,11 +6750,6 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
 
     local autoBombJumpHookDepth = 0
 
-    local function isBombContainer(instance)
-        return instance ~= nil
-            and (instance.Name == "GoldBomb" or instance.Name == "FakeBomb")
-    end
-
     local function findBombFromRemote(remote)
         if typeof(remote) ~= "Instance"
             or not remote:IsA("RemoteEvent")
@@ -6541,7 +6762,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         local depth = 0
 
         while current and current ~= game and depth < 32 do
-            if isBombContainer(current) then
+            if BOMB_TOOL_NAME_SET[current.Name] then
                 return current
             end
 
@@ -6553,18 +6774,24 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     end
 
     local function rewriteBombJumpArguments(remote, arguments, argumentCount)
-        if not autoBombJumpEnabled or autoBombJumpHookDepth > 0 then
-            return false, nil, nil, argumentCount
+        if autoBombJumpHookDepth > 0
+            or (not autoBombJumpEnabled and not bombJumpManualInProgress)
+        then
+            return false, nil, nil, false
         end
 
         local bomb = findBombFromRemote(remote)
         if not bomb then
-            return false, nil, nil, argumentCount
+            return false, nil, nil, false
         end
 
-        -- The bomb remote's first parameter is a string in this game.
-        -- Locate the position payload without changing the action string or
-        -- shifting any of the game's original arguments.
+        local character = bombJumpPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if not character or not humanoid or not root or humanoid.Health <= 0 then
+            return false, nil, nil, false
+        end
+
         local positionIndex = nil
         local codeFound = false
 
@@ -6580,23 +6807,15 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             end
         end
 
-        if not positionIndex or not codeFound then
-            return false, nil, nil, argumentCount
-        end
-
-        local character = bombJumpPlayer.Character
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        local root = character and character:FindFirstChild("HumanoidRootPart")
-
-        if not character or not humanoid or not root or humanoid.Health <= 0 then
-            return false, nil, nil, argumentCount
-        end
-
-        local position = root.Position - Vector3.new(0, 3, 0)
-        if typeof(arguments[positionIndex]) == "CFrame" then
-            arguments[positionIndex] = CFrame.new(position)
-        else
-            arguments[positionIndex] = position
+        local positionModified = false
+        if codeFound and positionIndex then
+            local position = root.Position - Vector3.new(0, 3, 0)
+            if typeof(arguments[positionIndex]) == "CFrame" then
+                arguments[positionIndex] = CFrame.new(position)
+            else
+                arguments[positionIndex] = position
+            end
+            positionModified = true
         end
 
         if not autoBombJumpLoggedBombs[remote] then
@@ -6610,36 +6829,15 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
                 .. bomb.Name
                 .. " | "
                 .. remotePath
-                .. " | position argument #"
-                .. tostring(positionIndex)
+                .. (positionModified and " | position adjusted" or " | arguments preserved")
             )
         end
 
-        local jumpCharacter = nil
-        local jumpHumanoid = nil
-        local now = os.clock()
-        if now - autoBombJumpLastActivation >= AUTO_BOMB_JUMP_COOLDOWN then
-            autoBombJumpLastActivation = now
-            jumpCharacter = character
-            jumpHumanoid = humanoid
+        if autoBombJumpEnabled and not bombJumpManualInProgress then
+            return true, character, humanoid, positionModified
         end
 
-        return true, jumpCharacter, jumpHumanoid, argumentCount
-    end
-
-    local function finishAutomaticBombJump(character, humanoid)
-        if not character or not humanoid then
-            return
-        end
-
-        task.delay(BOMB_JUMP_DELAY, function()
-            if bombJumpPlayer.Character == character
-                and humanoid.Parent
-                and humanoid.Health > 0
-            then
-                humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-            end
-        end)
+        return true, nil, nil, positionModified
     end
 
     local function makeCClosure(callback)
@@ -6652,12 +6850,7 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
     local unpackArguments = table.unpack or unpack
 
     local function forwardModifiedArguments(original, remote, arguments, argumentCount)
-        if type(unpackArguments) == "function" then
-            return original(remote, unpackArguments(arguments, 1, argumentCount))
-        end
-
-        -- Lua 5.1 fallback. Bomb placement uses the first two arguments.
-        return original(remote, arguments[1], arguments[2])
+        return original(remote, unpackArguments(arguments, 1, argumentCount))
     end
 
     local namecallOriginal = nil
@@ -6670,22 +6863,17 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
         local argumentCount = select("#", ...)
         local arguments = { ... }
         local modified = false
-        local jumpCharacter = nil
-        local jumpHumanoid = nil
 
         if arguments[1] == "SetPlayerMinigameResult" and antifail then
             arguments[2] = true
             modified = true
         end
 
-        local bombModified, bombCharacter, bombHumanoid
-        bombModified, bombCharacter, bombHumanoid, argumentCount =
+        local bombMatched, jumpCharacter, jumpHumanoid, positionModified =
             rewriteBombJumpArguments(remote, arguments, argumentCount)
 
-        if bombModified then
+        if positionModified then
             modified = true
-            jumpCharacter = bombCharacter
-            jumpHumanoid = bombHumanoid
         end
 
         local result
@@ -6705,11 +6893,13 @@ local function JWXW_routine() -- Routine: StarterGui.YARHM.Universal
             end
             result = callResult
         else
-            -- Forward non-bomb calls verbatim. Do not rebuild their argument list.
             result = namecallOriginal(remote, ...)
         end
 
-        finishAutomaticBombJump(jumpCharacter, jumpHumanoid)
+        if bombMatched and jumpCharacter and jumpHumanoid then
+            queueAutomaticBombJump(jumpCharacter)
+        end
+
         return result
     end)
 
